@@ -97,6 +97,13 @@ const ProfilePage: React.FC = () => {
 
       {activeProfile ? (
         <>
+          {/* Debug Banner */}
+          <div className="bg-red-950/80 border border-red-900 rounded-xl p-3.5 text-xs text-red-200 font-mono flex flex-col gap-1">
+            <div>⚙️ DEBUG: Code is updated.</div>
+            <div>👤 Profile Username: "{activeProfile.username}"</div>
+            <div>🆔 Profile ID: {activeProfile.id}</div>
+          </div>
+
           {/* Header customizer block */}
           <ProfileHeader
             profile={activeProfile}
