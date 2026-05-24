@@ -44,7 +44,7 @@ export const MOCK_CARDS: Card[] = [
     power: 75,
     position: 'cmf' as any,
     image_path: '/assets/cards/vasu_annan.webp',
-    sound_path: '',
+    sound_path: '/assets/sounds/vasu_annan.mp3',
     collection: 'Standard Collection',
     limited: false,
     release_type: 'standard' as any,

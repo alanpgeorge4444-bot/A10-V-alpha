@@ -742,7 +742,7 @@ VALUES
     75,
     'cmf'::public.position_type,
     '/assets/cards/vasu_annan.webp',
-    '',
+    '/assets/sounds/vasu_annan.mp3',
     'Standard Collection',
     false,
     'standard'::public.release_type,
