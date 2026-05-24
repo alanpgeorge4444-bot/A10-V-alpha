@@ -156,6 +156,11 @@ export const battleService = {
         });
       }
 
+      // Fallback: If no other players exist in the database, supply mock CPU opponents
+      if (snapshots.length === 0) {
+        return MOCK_OPPONENTS_SNAPSHOTS;
+      }
+
       return snapshots;
     });
   },
@@ -165,7 +170,9 @@ export const battleService = {
    */
   getShield: (userId: string): Promise<ApiResponse<BattleShield | null>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000';
+      const isMock = localStorage.getItem('a10-mock-session') === 'true' || 
+                     userId === '00000000-0000-0000-0000-000000000000' ||
+                     userId.startsWith('mock-');
       if (isMock) {
         const shields = getMockShields();
         const expiresAt = shields[userId];
@@ -199,7 +206,9 @@ export const battleService = {
   setShield: (userId: string, durationSeconds: number): Promise<ApiResponse<BattleShield>> => {
     return safeServiceCall(async () => {
       const expiresAt = new Date(Date.now() + durationSeconds * 1000).toISOString();
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000';
+      const isMock = localStorage.getItem('a10-mock-session') === 'true' || 
+                     userId === '00000000-0000-0000-0000-000000000000' ||
+                     userId.startsWith('mock-');
       if (isMock) {
         const shields = getMockShields();
         shields[userId] = expiresAt;
@@ -223,7 +232,9 @@ export const battleService = {
    */
   saveBattleRecord: (record: BattleRecord): Promise<ApiResponse<BattleRecord>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || record.attacker_id === '00000000-0000-0000-0000-000000000000';
+      const isMock = localStorage.getItem('a10-mock-session') === 'true' || 
+                     record.attacker_id === '00000000-0000-0000-0000-000000000000' ||
+                     record.defender_id.startsWith('mock-');
       if (isMock) {
         saveMockBattleRecord(record);
         return record;
@@ -258,7 +269,8 @@ export const battleService = {
    */
   saveBattleLogs: (battleId: string, messages: string[]): Promise<ApiResponse<void>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true';
+      const isMock = localStorage.getItem('a10-mock-session') === 'true' ||
+                     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(battleId);
       if (isMock) {
         const logs = messages.map(msg => ({
           id: `log-${Math.random().toString(36).substring(2, 11)}`,

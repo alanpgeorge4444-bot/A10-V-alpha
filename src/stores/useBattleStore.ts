@@ -245,8 +245,15 @@ export const useBattleStore = create<BattleState>((set, get) => {
         await new Promise(r => setTimeout(r, 1500));
 
         // Create the pre-match matched record
+        const battleId = eligibleOpponent.user_id.startsWith('mock-') 
+          ? `battle-${Math.random().toString(36).substring(2, 11)}` 
+          : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+              const r = Math.random() * 16 | 0;
+              return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+            }));
+
         const battleRecord: BattleRecord = {
-          id: `battle-${Math.random().toString(36).substring(2, 11)}`,
+          id: battleId,
           attacker_id: userId,
           defender_id: eligibleOpponent.user_id,
           attacker_username: username,
