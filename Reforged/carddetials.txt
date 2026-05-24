@@ -1,0 +1,26 @@
+White cards=
+Georgekutty:att-47/def-55/ovr-50
+
+Chaandhupottu:att-43/def-33/ovr-38
+
+
+Bronze cards=
+
+
+
+Silver cards=
+
+
+
+Gold cards=
+Vasu annan:att-77/def-73/ovr-75
+
+
+Black cards=
+Rajamanikyam:att-86/def-83/ovr-85
+
+
+Legend cards=
+Aadu thoma:att-91/def-87/ovr-89
+
+Bilal:att-90/def-88/ovr-89

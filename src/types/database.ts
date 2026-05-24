@@ -1,0 +1,440 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string
+          username: string
+          avatar_url: string | null
+          draw_credits: number
+          reward_tickets: number
+          referral_code: string
+          referred_by_id: string | null
+          created_at: string
+          updated_at: string | null
+          display_name: string | null
+          bio: string | null
+          favorite_card_id: string | null
+          avatar_type: string
+          banner_type: string
+          level: number
+          xp: number
+          wins: number
+          losses: number
+          collection_count: number
+          squad_power: number
+          last_active_at: string
+        }
+        Insert: {
+          id: string
+          username: string
+          avatar_url?: string | null
+          draw_credits?: number
+          reward_tickets?: number
+          referral_code: string
+          referred_by_id?: string | null
+          created_at?: string
+          updated_at?: string | null
+          display_name?: string | null
+          bio?: string | null
+          favorite_card_id?: string | null
+          avatar_type?: string
+          banner_type?: string
+          level?: number
+          xp?: number
+          wins?: number
+          losses?: number
+          collection_count?: number
+          squad_power?: number
+          last_active_at?: string
+        }
+        Update: {
+          id?: string
+          username?: string
+          avatar_url?: string | null
+          draw_credits?: number
+          reward_tickets?: number
+          referral_code?: string
+          referred_by_id?: string | null
+          created_at?: string
+          updated_at?: string | null
+          display_name?: string | null
+          bio?: string | null
+          favorite_card_id?: string | null
+          avatar_type?: string
+          banner_type?: string
+          level?: number
+          xp?: number
+          wins?: number
+          losses?: number
+          collection_count?: number
+          squad_power?: number
+          last_active_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_referred_by_id_fkey"
+            columns: ["referred_by_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      cards: {
+        Row: {
+          id: string
+          slug: string
+          name: string
+          rarity: Database['public']['Enums']['rarity_type']
+          power: number
+          position: Database['public']['Enums']['position_type']
+          image_path: string
+          sound_path: string
+          collection: string
+          limited: boolean
+          release_type: Database['public']['Enums']['release_type']
+          created_at: string
+          updated_at: string
+          attackingPower: number
+          defendingPower: number
+        }
+        Insert: {
+          id?: string
+          slug: string
+          name: string
+          rarity: Database['public']['Enums']['rarity_type']
+          power: number
+          position: Database['public']['Enums']['position_type']
+          image_path: string
+          sound_path: string
+          collection: string
+          limited?: boolean
+          release_type?: Database['public']['Enums']['release_type']
+          created_at?: string
+          updated_at?: string
+          attackingPower?: number
+          defendingPower?: number
+        }
+        Update: {
+          id?: string
+          slug?: string
+          name?: string
+          rarity?: Database['public']['Enums']['rarity_type']
+          power?: number
+          position?: Database['public']['Enums']['position_type']
+          image_path?: string
+          sound_path?: string
+          collection?: string
+          limited?: boolean
+          release_type?: Database['public']['Enums']['release_type']
+          created_at?: string
+          updated_at?: string
+          attackingPower?: number
+          defendingPower?: number
+        }
+        Relationships: []
+      }
+      user_cards: {
+        Row: {
+          id: string
+          user_id: string
+          card_id: string
+          obtained_at: string
+          equipped: boolean
+          locked: boolean
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          card_id: string
+          obtained_at?: string
+          equipped?: boolean
+          locked?: boolean
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          card_id?: string
+          obtained_at?: string
+          equipped?: boolean
+          locked?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_cards_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_cards_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      squads: {
+        Row: {
+          id: string
+          user_id: string
+          formation: string
+          gk: string | null
+          lb: string | null
+          cb1: string | null
+          cb2: string | null
+          rb: string | null
+          dmf: string | null
+          cmf1: string | null
+          cmf2: string | null
+          lwf: string | null
+          cf: string | null
+          rwf: string | null
+          total_power: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          formation?: string
+          gk?: string | null
+          lb?: string | null
+          cb1?: string | null
+          cb2?: string | null
+          rb?: string | null
+          dmf?: string | null
+          cmf1?: string | null
+          cmf2?: string | null
+          lwf?: string | null
+          cf?: string | null
+          rwf?: string | null
+          total_power?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          formation?: string
+          gk?: string | null
+          lb?: string | null
+          cb1?: string | null
+          cb2?: string | null
+          rb?: string | null
+          dmf?: string | null
+          cmf1?: string | null
+          cmf2?: string | null
+          lwf?: string | null
+          cf?: string | null
+          rwf?: string | null
+          total_power?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_gk_fkey"
+            columns: ["gk"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_lb_fkey"
+            columns: ["lb"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_cb1_fkey"
+            columns: ["cb1"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_cb2_fkey"
+            columns: ["cb2"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_rb_fkey"
+            columns: ["rb"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_dmf_fkey"
+            columns: ["dmf"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_cmf1_fkey"
+            columns: ["cmf1"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_cmf2_fkey"
+            columns: ["cmf2"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_lwf_fkey"
+            columns: ["lwf"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_cf_fkey"
+            columns: ["cf"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squads_rwf_fkey"
+            columns: ["rwf"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      referrals: {
+        Row: {
+          id: string
+          inviter_id: string
+          invited_id: string
+          verified: boolean
+          reward_claimed: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          inviter_id: string
+          invited_id: string
+          verified?: boolean
+          reward_claimed?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          inviter_id?: string
+          invited_id?: string
+          verified?: boolean
+          reward_claimed?: boolean
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_inviter_id_fkey"
+            columns: ["inviter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referrals_invited_id_fkey"
+            columns: ["invited_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      resolve_username_to_email: {
+        Args: {
+          p_username: string
+        }
+        Returns: string | null
+      }
+      draw_card_pack: {
+        Args: {
+          p_user_id: string
+          p_banner: string
+        }
+        Returns: Json
+      }
+      update_squad_lineup: {
+        Args: {
+          p_squad_id: string
+          p_gk?: string | null
+          p_lb?: string | null
+          p_cb1?: string | null
+          p_cb2?: string | null
+          p_rb?: string | null
+          p_dmf?: string | null
+          p_cmf1?: string | null
+          p_cmf2?: string | null
+          p_lwf?: string | null
+          p_cf?: string | null
+          p_rwf?: string | null
+          p_total_power?: number
+        }
+        Returns: boolean
+      }
+      validate_referral_code: {
+        Args: {
+          p_code: string
+        }
+        Returns: Json
+      }
+      apply_referral_code: {
+        Args: {
+          p_referee_id: string
+          p_code: string
+        }
+        Returns: Json
+      }
+      verify_referral: {
+        Args: {
+          p_referee_id: string
+        }
+        Returns: Json
+      }
+      claim_invite_milestone: {
+        Args: {
+          p_milestone: number
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      rarity_type: 'white' | 'bronze' | 'silver' | 'gold' | 'black' | 'legend'
+      position_type: 'gk' | 'lb' | 'cb' | 'rb' | 'dmf' | 'cmf' | 'lwf' | 'cf' | 'rwf'
+      release_type: 'standard' | 'promo' | 'seasonal' | 'limited'
+    }
+  }
+}

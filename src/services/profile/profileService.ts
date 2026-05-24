@@ -1,0 +1,203 @@
+import { supabase } from '@/lib/supabase';
+import { safeServiceCall } from '@/utils/errorHandling';
+import type { ApiResponse } from '@/utils/errorHandling';
+import type { UserProfile } from '@/types';
+
+// Mock IDs matching authService.ts
+const MOCK_USER_ID = '00000000-0000-0000-0000-000000000000';
+const MOCK_USERNAME = 'manager10';
+
+/**
+ * Gets the persistent mock profile from localStorage.
+ */
+export const getMockProfile = (): UserProfile => {
+  const stored = localStorage.getItem('a10_mock_profile');
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch (e) {
+      // Fallback on parse failure
+    }
+  }
+  const defaultMock: UserProfile = {
+    id: MOCK_USER_ID,
+    username: MOCK_USERNAME,
+    avatarUrl: undefined,
+    drawCredits: 500,
+    rewardTickets: 0,
+    referralCode: 'A10-MOCK10',
+    referredById: undefined,
+    claimedInviteMilestones: [],
+    createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+    
+    displayName: 'Master Manager',
+    bio: 'Building the ultimate collection of soccer balls. Pitch conqueror.',
+    favoriteCardId: '00000000-0000-0000-0000-000000000001',
+    avatarType: 'avatar_1',
+    bannerType: 'banner_default',
+    level: 4,
+    xp: 350,
+    wins: 24,
+    losses: 8,
+    collectionCount: 3,
+    squadPower: 270,
+    lastActiveAt: new Date().toISOString(),
+  };
+  localStorage.setItem('a10_mock_profile', JSON.stringify(defaultMock));
+  return defaultMock;
+};
+
+/**
+ * Persists changes to the mock profile in localStorage.
+ */
+export const saveMockProfile = (profile: UserProfile): void => {
+  localStorage.setItem('a10_mock_profile', JSON.stringify(profile));
+};
+
+/**
+ * Maps a database profiles row onto the UserProfile TS interface.
+ */
+export const mapProfileRow = (row: any): UserProfile => {
+  return {
+    id: row.id,
+    username: row.username,
+    avatarUrl: row.avatar_url || undefined,
+    drawCredits: row.draw_credits,
+    rewardTickets: row.reward_tickets ?? 0,
+    referralCode: row.referral_code,
+    referredById: row.referred_by_id || undefined,
+    claimedInviteMilestones: row.claimed_invite_milestones ?? [],
+    createdAt: row.created_at,
+    
+    displayName: row.display_name,
+    bio: row.bio,
+    favoriteCardId: row.favorite_card_id,
+    avatarType: row.avatar_type || 'avatar_1',
+    bannerType: row.banner_type || 'banner_default',
+    level: row.level ?? 1,
+    xp: row.xp ?? 0,
+    wins: row.wins ?? 0,
+    losses: row.losses ?? 0,
+    collectionCount: row.collection_count ?? 0,
+    squadPower: row.squad_power ?? 0,
+    lastActiveAt: row.last_active_at || row.created_at,
+  };
+};
+
+export const profileService = {
+  /**
+   * Fetches profile by user UUID.
+   */
+  fetchProfile: (userId: string): Promise<ApiResponse<UserProfile>> => {
+    return safeServiceCall(async () => {
+      if (localStorage.getItem('a10-mock-session') === 'true' || userId === MOCK_USER_ID) {
+        return getMockProfile();
+      }
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+      
+      if (error) throw error;
+      if (!data) throw new Error('Profile not found.');
+      return mapProfileRow(data);
+    });
+  },
+
+  /**
+   * Updates profile database record with user options.
+   */
+  updateProfile: (userId: string, updates: Partial<UserProfile>): Promise<ApiResponse<UserProfile>> => {
+    return safeServiceCall(async () => {
+      if (localStorage.getItem('a10-mock-session') === 'true' || userId === MOCK_USER_ID) {
+        const profile = getMockProfile();
+        const updated = {
+          ...profile,
+          ...updates,
+          // Re-force static values
+          id: profile.id,
+          username: profile.username,
+        };
+        saveMockProfile(updated);
+        return updated;
+      }
+
+      // Convert camelCase properties back to snake_case for Supabase
+      const dbUpdates: any = {
+        updated_at: new Date().toISOString()
+      };
+      if (updates.displayName !== undefined) dbUpdates.display_name = updates.displayName;
+      if (updates.rewardTickets !== undefined) dbUpdates.reward_tickets = updates.rewardTickets;
+      if (updates.bio !== undefined) dbUpdates.bio = updates.bio;
+      if (updates.avatarType !== undefined) dbUpdates.avatar_type = updates.avatarType;
+      if (updates.bannerType !== undefined) dbUpdates.banner_type = updates.bannerType;
+      if (updates.favoriteCardId !== undefined) dbUpdates.favorite_card_id = updates.favoriteCardId;
+      if (updates.level !== undefined) dbUpdates.level = updates.level;
+      if (updates.xp !== undefined) dbUpdates.xp = updates.xp;
+      if (updates.wins !== undefined) dbUpdates.wins = updates.wins;
+      if (updates.losses !== undefined) dbUpdates.losses = updates.losses;
+      if (updates.collectionCount !== undefined) dbUpdates.collection_count = updates.collectionCount;
+      if (updates.squadPower !== undefined) dbUpdates.squad_power = updates.squadPower;
+      if (updates.lastActiveAt !== undefined) dbUpdates.last_active_at = updates.lastActiveAt;
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .update(dbUpdates)
+        .eq('id', userId)
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return mapProfileRow(data);
+    });
+  },
+
+  /**
+   * Resolves a public user profile using username (case-insensitive).
+   */
+  fetchPublicProfile: (username: string): Promise<ApiResponse<UserProfile>> => {
+    return safeServiceCall(async () => {
+      const lowerUsername = username.trim().toLowerCase();
+      if (localStorage.getItem('a10-mock-session') === 'true' || lowerUsername === 'manager' || lowerUsername === MOCK_USERNAME) {
+        return getMockProfile();
+      }
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .ilike('username', lowerUsername)
+        .single();
+
+      if (error) throw error;
+      if (!data) throw new Error('Manager profile not found.');
+      return mapProfileRow(data);
+    });
+  },
+
+  /**
+   * Sets the user's favorite showcase Ball.
+   */
+  updateFavoriteCard: (userId: string, cardId: string | null): Promise<ApiResponse<UserProfile>> => {
+    return profileService.updateProfile(userId, { favoriteCardId: cardId });
+  },
+
+  /**
+   * Touches the profile activity tracker.
+   */
+  updateLastActive: (userId: string): Promise<ApiResponse<void>> => {
+    return safeServiceCall(async () => {
+      const timestamp = new Date().toISOString();
+      if (localStorage.getItem('a10-mock-session') === 'true' || userId === MOCK_USER_ID) {
+        const profile = getMockProfile();
+        profile.lastActiveAt = timestamp;
+        saveMockProfile(profile);
+        return;
+      }
+      await supabase
+        .from('profiles')
+        .update({ last_active_at: timestamp })
+        .eq('id', userId);
+    });
+  },
+};
+export default profileService;

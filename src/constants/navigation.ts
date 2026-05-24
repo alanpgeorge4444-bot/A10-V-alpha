@@ -1,0 +1,94 @@
+import React from 'react';
+import { Home, Sparkles, FolderHeart, Users, ShieldAlert, LogIn, UserPlus } from 'lucide-react';
+
+export interface RouteConfig {
+  path: string;
+  label: string;
+  isProtected: boolean;
+  hideHeader?: boolean;
+  hideNav?: boolean;
+  title: string;
+  icon: React.ComponentType<any>;
+}
+
+export const ROUTES = {
+  HOME: '/',
+  DRAW: '/draw',
+  COLLECTION: '/collection',
+  SQUAD: '/squad',
+  PROFILE: '/profile',
+  LOGIN: '/login',
+  SIGNUP: '/signup',
+  PUBLIC_PROFILE: '/u/:username',
+} as const;
+
+export const ROUTE_CONFIGS: Record<string, RouteConfig> = {
+  '/u/:username': {
+    path: '/u/:username',
+    label: 'Manager Profile',
+    isProtected: false,
+    title: 'MANAGER CARD',
+    icon: ShieldAlert,
+  },
+  [ROUTES.HOME]: {
+    path: ROUTES.HOME,
+    label: 'Home',
+    isProtected: false,
+    title: 'A10 LEAGUE',
+    icon: Home,
+  },
+  [ROUTES.DRAW]: {
+    path: ROUTES.DRAW,
+    label: 'Draw',
+    isProtected: false,
+    title: 'BALL DRAFTS',
+    icon: Sparkles,
+  },
+  [ROUTES.COLLECTION]: {
+    path: ROUTES.COLLECTION,
+    label: 'Collection',
+    isProtected: false,
+    title: 'MY BALLS',
+    icon: FolderHeart,
+  },
+  [ROUTES.SQUAD]: {
+    path: ROUTES.SQUAD,
+    label: 'Squad',
+    isProtected: true,
+    title: 'SQUAD BUILDER',
+    icon: Users,
+  },
+  [ROUTES.PROFILE]: {
+    path: ROUTES.PROFILE,
+    label: 'Profile',
+    isProtected: true,
+    title: 'MANAGER PROFILE',
+    icon: ShieldAlert,
+  },
+  [ROUTES.LOGIN]: {
+    path: ROUTES.LOGIN,
+    label: 'Login',
+    isProtected: false,
+    hideHeader: true,
+    hideNav: true,
+    title: 'SIGN IN',
+    icon: LogIn,
+  },
+  [ROUTES.SIGNUP]: {
+    path: ROUTES.SIGNUP,
+    label: 'Signup',
+    isProtected: false,
+    hideHeader: true,
+    hideNav: true,
+    title: 'REGISTER',
+    icon: UserPlus,
+  },
+};
+
+export const NAVIGATION_ITEMS = [
+  ROUTE_CONFIGS[ROUTES.HOME],
+  ROUTE_CONFIGS[ROUTES.DRAW],
+  ROUTE_CONFIGS[ROUTES.COLLECTION],
+  ROUTE_CONFIGS[ROUTES.SQUAD],
+  ROUTE_CONFIGS[ROUTES.PROFILE],
+];
