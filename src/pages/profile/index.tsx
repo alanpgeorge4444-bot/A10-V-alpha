@@ -97,21 +97,6 @@ const ProfilePage: React.FC = () => {
 
       {activeProfile ? (
         <>
-          {/* Debug Banner */}
-          <div className="bg-red-950/80 border border-red-900 rounded-xl p-3.5 text-[10px] text-red-200 font-mono flex flex-col gap-1">
-            <div>⚙️ DEBUG: Code is updated.</div>
-            <div>👤 Username: "{activeProfile.username}"</div>
-            <div>🆔 ID: {activeProfile.id}</div>
-            <div>🎨 avatarType: "{activeProfile.avatarType}"</div>
-            <div>🚩 bannerType: "{activeProfile.bannerType}"</div>
-            <div>⭐ xp: {activeProfile.xp}</div>
-            <div>🕒 lastActiveAt: "{activeProfile.lastActiveAt}"</div>
-            <div>⚡ squadPower: {activeProfile.squadPower}</div>
-            <div>📦 collectionCount: {activeProfile.collectionCount}</div>
-            <div>📝 displayName: "{activeProfile.displayName}"</div>
-            <div>📅 createdAt: "{activeProfile.createdAt}"</div>
-          </div>
-
           {/* Header customizer block */}
           <ProfileHeader
             profile={activeProfile}
