@@ -118,9 +118,9 @@ const SquadPage: React.FC = () => {
     for (const slot of slots) {
       const cardId = squad[slot];
       if (cardId) {
-        equippedCount++;
         const uc = userCards.find((c) => c.id === cardId);
         if (uc?.card) {
+          equippedCount++;
           power += uc.card.power;
           
           // Recommendation match validation
