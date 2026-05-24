@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Mail, User } from 'lucide-react';
+import { User } from 'lucide-react';
 import { useUiStore } from '@/stores/useUiStore';
 import { authService } from '@/services/auth/authService';
 import { AuthCard } from '@/components/auth/AuthCard';
@@ -26,7 +26,7 @@ export const LoginPage: React.FC = () => {
   const validateForm = () => {
     const tempErrors: Record<string, string> = {};
     if (!identifier.trim()) {
-      tempErrors.identifier = 'Email or Username is required';
+      tempErrors.identifier = 'Username is required';
     }
     if (!password) {
       tempErrors.password = 'Password is required';
@@ -100,12 +100,12 @@ export const LoginPage: React.FC = () => {
           <AuthForm onSubmit={handleLogin}>
             <AuthInput
               id="login-identifier"
-              label="Username or Email"
-              placeholder="manager10 or manager@a10.com"
+              label="Manager Username"
+              placeholder="e.g., manager10"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               error={errors.identifier}
-              Icon={identifier.includes('@') ? Mail : User}
+              Icon={User}
               autoComplete="username"
               disabled={isSubmitting}
             />
