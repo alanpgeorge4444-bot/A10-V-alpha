@@ -3,6 +3,7 @@ import { X, Check } from 'lucide-react';
 import type { UserProfile } from '@/types';
 import { AVATAR_PRESETS, BANNER_PRESETS } from '@/constants/presets';
 import { validateDisplayName, validateBio } from '@/utils/profileValidator';
+import { validateProfileUsername, normalizeUsername } from '@/utils/validators';
 
 interface ProfileEditSheetProps {
   profile: UserProfile;
@@ -17,16 +18,18 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
   onClose,
   onSave,
 }) => {
+  const [username, setUsername] = React.useState(profile.username || '');
   const [displayName, setDisplayName] = React.useState(profile.displayName || '');
   const [bio, setBio] = React.useState(profile.bio || '');
   const [avatarType, setAvatarType] = React.useState(profile.avatarType);
   const [bannerType, setBannerType] = React.useState(profile.bannerType);
   const [isSaving, setIsSaving] = React.useState(false);
-  const [errors, setErrors] = React.useState<{ displayName?: string; bio?: string }>({});
+  const [errors, setErrors] = React.useState<{ displayName?: string; bio?: string; username?: string }>({});
 
   // Synchronize initial state when sheet opens
   React.useEffect(() => {
     if (isOpen) {
+      setUsername(profile.username || '');
       setDisplayName(profile.displayName || '');
       setBio(profile.bio || '');
       setAvatarType(profile.avatarType);
@@ -44,22 +47,36 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
     const nameVal = validateDisplayName(displayName || profile.username);
     const bioVal = validateBio(bio);
 
-    if (!nameVal.isValid || !bioVal.isValid) {
+    // Check username if it changed
+    const usernameChanged = username.trim().toLowerCase() !== (profile.username || '').trim().toLowerCase();
+    let usernameVal: { isValid: boolean; message?: string } = { isValid: true };
+    if (usernameChanged) {
+      usernameVal = validateProfileUsername(username);
+    }
+
+    if (!nameVal.isValid || !bioVal.isValid || !usernameVal.isValid) {
       setErrors({
         displayName: nameVal.message || undefined,
         bio: bioVal.message || undefined,
+        username: usernameVal.message || undefined,
       });
       return;
     }
 
     setIsSaving(true);
     try {
-      await onSave({
+      const updates: Partial<UserProfile> = {
         displayName: displayName.trim() || null,
         bio: bio.trim() || null,
         avatarType,
         bannerType,
-      });
+      };
+
+      if (usernameChanged) {
+        updates.username = normalizeUsername(username);
+      }
+
+      await onSave(updates);
       onClose();
     } catch (err) {
       // Handled by hook error handlers
@@ -93,6 +110,30 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {/* Username Input */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-0.5">
+              Manager Username (Above 8 chars)
+            </label>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => {
+                const val = normalizeUsername(e.target.value);
+                setUsername(val);
+                if (errors.username) setErrors((prev) => ({ ...prev, username: undefined }));
+              }}
+              placeholder="e.g., manager_new"
+              maxLength={15}
+              className="w-full h-11 px-3.5 bg-slate-900 border border-slate-850 rounded-xl text-xs font-bold text-white placeholder-slate-650 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 transition-all font-mono"
+            />
+            {errors.username && (
+              <span className="text-[9px] font-bold text-rose-400 px-0.5 mt-0.5 uppercase tracking-wide">
+                {errors.username}
+              </span>
+            )}
+          </div>
+
           {/* Display Name Input */}
           <div className="flex flex-col gap-1.5">
             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-0.5">

@@ -117,7 +117,6 @@ export const profileService = {
           ...updates,
           // Re-force static values
           id: profile.id,
-          username: profile.username,
         };
         saveMockProfile(updated);
         return updated;
@@ -127,6 +126,7 @@ export const profileService = {
       const dbUpdates: any = {
         updated_at: new Date().toISOString()
       };
+      if (updates.username !== undefined) dbUpdates.username = updates.username;
       if (updates.displayName !== undefined) dbUpdates.display_name = updates.displayName;
       if (updates.rewardTickets !== undefined) dbUpdates.reward_tickets = updates.rewardTickets;
       if (updates.bio !== undefined) dbUpdates.bio = updates.bio;

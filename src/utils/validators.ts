@@ -68,6 +68,43 @@ export const validateUsername = (username: string): ValidationResult => {
 };
 
 /**
+ * Validates username specifically for updating from the profile tab.
+ * Requires username to be strictly above 8 characters (length > 8).
+ */
+export const validateProfileUsername = (username: string): ValidationResult => {
+  if (!username) {
+    return { isValid: false, message: 'Username is required' };
+  }
+
+  const normalized = normalizeUsername(username);
+
+  if (normalized.length <= 8) {
+    return { isValid: false, message: 'Username must be above 8 characters long' };
+  }
+
+  if (normalized.length > 15) {
+    return { isValid: false, message: 'Username must be at most 15 characters long' };
+  }
+
+  // Regex: Allow only lowercase letters, numbers, and underscores
+  const usernameRegex = /^[a-z0-9_]+$/;
+  if (!usernameRegex.test(normalized)) {
+    return { 
+      isValid: false, 
+      message: 'Username can only contain lowercase letters, numbers, and underscores (_)' 
+    };
+  }
+
+  // Check if reserved word
+  if (RESERVED_USERNAMES.has(normalized)) {
+    return { isValid: false, message: 'This username is reserved and cannot be used' };
+  }
+
+  return { isValid: true };
+};
+
+
+/**
  * Validates email formatting
  */
 export const validateEmail = (email: string): ValidationResult => {
