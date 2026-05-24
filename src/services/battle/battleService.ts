@@ -206,6 +206,11 @@ export const battleService = {
   setShield: (userId: string, durationSeconds: number): Promise<ApiResponse<BattleShield>> => {
     return safeServiceCall(async () => {
       const expiresAt = new Date(Date.now() + durationSeconds * 1000).toISOString();
+      const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
+                    (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
+      if (isDev) {
+        console.log(`[DEV-DIAGNOSTIC] Shield expiration calculated`, { userId, expiresAt });
+      }
       const isMock = localStorage.getItem('a10-mock-session') === 'true' || 
                      userId === '00000000-0000-0000-0000-000000000000' ||
                      userId.startsWith('mock-');

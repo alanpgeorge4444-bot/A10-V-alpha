@@ -205,6 +205,9 @@ export const useBattleStore = create<BattleState>((set, get) => {
             const isShielded = shieldRes.data !== null && shieldRes.data !== undefined;
             if (isDev) {
               console.log(`[BattleStore] Shield validation for ${cand.username}: ${isShielded ? 'SHIELDED (Excluded)' : 'ACTIVE (Eligible)'}`);
+              if (isShielded) {
+                console.log(`[DEV-DIAGNOSTIC] Shielded player excluded from matchmaking`, { userId: cand.user_id, username: cand.username });
+              }
             }
             if (!isShielded) {
               validCandidates.push(cand);
@@ -325,31 +328,19 @@ export const useBattleStore = create<BattleState>((set, get) => {
           currentSlotIndex: i, 
           currentClashPhase: 'intro' 
         });
-        if (isDev) {
-          console.log(`[DEV-DIAGNOSTIC] Rendering slot intro for slot: ${slot.toUpperCase()}`);
-        }
         triggerAudioHook(slot, 'intro');
         await new Promise(r => setTimeout(r, 600));
 
         // Phase 2: Attacker stat reveal (Requirement 14 & 5)
         set({ currentClashPhase: 'reveal_attack' });
-        if (isDev) {
-          console.log(`[DEV-DIAGNOSTIC] ATT reveal triggered for ${slot.toUpperCase()}: ${attPower}`);
-        }
         await new Promise(r => setTimeout(r, 500));
 
         // Phase 3: Defender stat reveal (Requirement 14 & 5)
         set({ currentClashPhase: 'reveal_defense' });
-        if (isDev) {
-          console.log(`[DEV-DIAGNOSTIC] DEF reveal triggered for ${slot.toUpperCase()}: ${defPower}`);
-        }
         await new Promise(r => setTimeout(r, 500));
 
         // Phase 4: Clash Impact (Requirement 14 & 6)
         set({ currentClashPhase: 'clash' });
-        if (isDev) {
-          console.log(`[DEV-DIAGNOSTIC] Clash animation triggered for ${slot.toUpperCase()}`);
-        }
         triggerAudioHook(slot, 'clash');
         await new Promise(r => setTimeout(r, 450));
 
@@ -385,11 +376,7 @@ export const useBattleStore = create<BattleState>((set, get) => {
         }));
 
         if (isDev) {
-          console.log('[DEV-DIAGNOSTIC] Active clash result updated');
-          console.log('[DEV-DIAGNOSTIC] Previous result replaced');
-          console.log('[DEV-DIAGNOSTIC] Feed entry archived');
-          console.log(`[DEV-DIAGNOSTIC] Entering clash phase: resolved. Position: ${slot.toUpperCase()}, Winner: ${outcome}`);
-          console.log(`  Current totals: Attacker ${attWins} - Defender ${defWins} - Draws ${draws}`);
+          console.log(`[DEV-DIAGNOSTIC] Slot ${slot.toUpperCase()} resolved: ${outcome} (${attPower} vs ${defPower}). Totals: A=${attWins} D=${defWins} D=${draws}`);
         }
         triggerAudioHook(slot, 'resolved', outcome);
         await new Promise(r => setTimeout(r, 850));
@@ -435,12 +422,18 @@ export const useBattleStore = create<BattleState>((set, get) => {
         // 2. Save match narration logs
         await battleService.saveBattleLogs(completedBattle.id, logs);
 
-        // 3. Apply 1-hour shield protection for both players:
-        // - Attacker gets shield to prevent instant back-to-back counters
+        // 3. Apply 1-hour shield protection for DEFENDER ONLY:
         // - Defender gets shield after being attacked to prevent spam farming
+        // - Attacker does NOT receive a shield — they remain free to attack other opponents
         const ONE_HOUR = 3600;
-        await battleService.setShield(completedBattle.attacker_id, ONE_HOUR);
         await battleService.setShield(completedBattle.defender_id, ONE_HOUR);
+
+        const isDev2 = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
+                       (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
+        if (isDev2) {
+          console.log('[DEV-DIAGNOSTIC] Defender shield granted', { defenderId: completedBattle.defender_id, durationSeconds: ONE_HOUR });
+          console.log('[DEV-DIAGNOSTIC] Attacker shield skipped', { attackerId: completedBattle.attacker_id });
+        }
 
         // Defer wins/losses/XP increments for local simulation (Requirement 1 & 3)
         let xpReward = 0;
@@ -469,7 +462,7 @@ export const useBattleStore = create<BattleState>((set, get) => {
           console.log('[DEV-DIAGNOSTIC] Deferred battle rewards queued', { xp: xpReward, profileUpdates });
         }
 
-        // Fetch refreshed user shield
+        // Attacker has no shield — fetch returns null (attacker remains matchmaking-eligible)
         const newShield = await battleService.getShield(completedBattle.attacker_id);
 
         // Notification preparation for online attack (Requirement 11)

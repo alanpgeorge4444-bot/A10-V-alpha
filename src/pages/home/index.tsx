@@ -675,7 +675,7 @@ const Dashboard: React.FC = () => {
                 </div>
 
                 <p className="text-[8.5px] text-slate-500 leading-relaxed text-center italic">
-                  🛡️ Both managers have been granted a 1-hour shield to prevent instant back-to-back attacks.
+                  🛡️ The defending manager has been granted a 1-hour shield to prevent repeated attacks.
                 </p>
 
                 <button
