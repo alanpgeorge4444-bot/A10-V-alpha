@@ -23,14 +23,14 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
   // Evaluate online state: active within past 5 minutes
   const isOnline = React.useMemo(() => {
-    if (!profile.lastActiveAt) return false;
+    if (!profile.lastActiveAt || isNaN(new Date(profile.lastActiveAt).getTime())) return false;
     const diffMs = Date.now() - new Date(profile.lastActiveAt).getTime();
     return diffMs < 5 * 60 * 1000; // 5 minutes
   }, [profile.lastActiveAt]);
 
   const formattedLastActive = React.useMemo(() => {
     if (isOnline) return 'ACTIVE NOW';
-    if (!profile.lastActiveAt) return 'OFFLINE';
+    if (!profile.lastActiveAt || isNaN(new Date(profile.lastActiveAt).getTime())) return 'OFFLINE';
     
     const date = new Date(profile.lastActiveAt);
     return `LAST ACTIVE: ${date.toLocaleDateString(undefined, {
@@ -128,7 +128,12 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         {/* Account age info footer */}
         <div className="flex items-center gap-1 text-[9px] text-slate-500 font-bold uppercase tracking-wider mt-3">
           <Calendar className="w-3 h-3 text-slate-650" />
-          <span>Joined: {new Date(profile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })}</span>
+          <span>
+            Joined:{' '}
+            {profile.createdAt && !isNaN(new Date(profile.createdAt).getTime())
+              ? new Date(profile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })
+              : 'New Manager'}
+          </span>
         </div>
       </div>
     </div>
