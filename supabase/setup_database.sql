@@ -198,6 +198,7 @@ DROP POLICY IF EXISTS "Profiles are publicly readable" ON public.profiles;
 DROP POLICY IF EXISTS "Managers can update their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Allow public read access to cards" ON public.cards;
 DROP POLICY IF EXISTS "Allow users to read their own user cards" ON public.user_cards;
+DROP POLICY IF EXISTS "Allow users to insert their own user cards" ON public.user_cards;
 DROP POLICY IF EXISTS "Allow users to update their own user cards" ON public.user_cards;
 DROP POLICY IF EXISTS "Allow users to read their own squad" ON public.squads;
 DROP POLICY IF EXISTS "Allow users to insert their own squad" ON public.squads;
@@ -209,6 +210,7 @@ DROP POLICY IF EXISTS "Allow authenticated insert of battle records" ON public.b
 DROP POLICY IF EXISTS "Allow public read access to battle shields" ON public.battle_shields;
 DROP POLICY IF EXISTS "Allow authenticated modification of battle shields" ON public.battle_shields;
 DROP POLICY IF EXISTS "Allow authenticated read of battle logs" ON public.battle_logs;
+DROP POLICY IF EXISTS "Allow authenticated insert of battle logs" ON public.battle_logs;
 
 -- Recreate policies
 CREATE POLICY "Profiles are publicly readable" ON public.profiles
@@ -222,6 +224,9 @@ CREATE POLICY "Allow public read access to cards" ON public.cards
 
 CREATE POLICY "Allow users to read their own user cards" ON public.user_cards
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
+
+CREATE POLICY "Allow users to insert their own user cards" ON public.user_cards
+  FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Allow users to update their own user cards" ON public.user_cards
   FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
@@ -255,6 +260,9 @@ CREATE POLICY "Allow authenticated modification of battle shields" ON public.bat
 
 CREATE POLICY "Allow authenticated read of battle logs" ON public.battle_logs
   FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Allow authenticated insert of battle logs" ON public.battle_logs
+  FOR INSERT TO authenticated WITH CHECK (true);
 
 -- ==========================================
 -- 9. Trigger Functions & Database Triggers
