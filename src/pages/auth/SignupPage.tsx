@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { User, Gift } from 'lucide-react';
+import { User, Mail, Gift } from 'lucide-react';
 import { useUiStore } from '@/stores/useUiStore';
 import { authService } from '@/services/auth/authService';
 import { AuthCard } from '@/components/auth/AuthCard';
@@ -12,6 +12,7 @@ import { LoadingSpinner } from '@/components/ui/Loading';
 import { logger } from '@/utils/logger';
 import {
   validateUsername,
+  validateEmail,
   validatePassword,
   validateConfirmPassword,
   normalizeUsername,
@@ -22,6 +23,7 @@ export const SignupPage: React.FC = () => {
   const showToast = useUiStore((state) => state.showToast);
 
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [referralCode, setReferralCode] = useState('');
@@ -53,6 +55,11 @@ export const SignupPage: React.FC = () => {
       tempErrors.username = usernameCheck.message || 'Invalid username';
     }
 
+    const emailCheck = validateEmail(email);
+    if (!emailCheck.isValid) {
+      tempErrors.email = emailCheck.message || 'Invalid email';
+    }
+
     const passwordCheck = validatePassword(password);
     if (!passwordCheck.isValid) {
       tempErrors.password = passwordCheck.message || 'Invalid password';
@@ -71,7 +78,7 @@ export const SignupPage: React.FC = () => {
     const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
                   (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
 
-    if (!username.trim() || !password || !confirmPassword) {
+    if (!username.trim() || !email.trim() || !password || !confirmPassword) {
       if (isDev) {
         console.log('[DEV-DIAGNOSTIC] Signup failed: missing required fields');
       }
@@ -88,16 +95,15 @@ export const SignupPage: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    const registrationEmail = `${username.trim().toLowerCase()}@a10.com`;
-    logger.info('AUTH', `Initiating signup request for ${username}`);
+    logger.info('AUTH', `Initiating signup request for ${username} (${email})`);
     if (isDev) {
-      console.log('[DEV-DIAGNOSTIC] Signup request started', { username, email: registrationEmail });
+      console.log('[DEV-DIAGNOSTIC] Signup request started', { username, email });
     }
 
     try {
       const response = await authService.signUp(
         username,
-        registrationEmail,
+        email,
         password,
         referralCode
       );
@@ -171,6 +177,19 @@ export const SignupPage: React.FC = () => {
               error={errors.username}
               Icon={User}
               autoComplete="username"
+              disabled={isSubmitting}
+            />
+
+            <AuthInput
+              id="signup-email"
+              label="Email Address"
+              placeholder="manager@a10.com"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={errors.email}
+              Icon={Mail}
+              autoComplete="email"
               disabled={isSubmitting}
             />
 
