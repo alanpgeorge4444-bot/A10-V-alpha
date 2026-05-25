@@ -142,7 +142,7 @@ VALUES
     'Daasan',
     'silver'::public.rarity_type,
     68,
-    'lw'::public.position_type,
+    'lwf'::public.position_type,
     '/assets/cards/daasan.webp',
     '',
     'Standard Collection',

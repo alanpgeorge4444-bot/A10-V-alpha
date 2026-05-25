@@ -161,7 +161,7 @@ export const MOCK_CARDS: Card[] = [
     name: 'Daasan',
     rarity: 'silver' as any,
     power: 68,
-    position: 'lw' as any,
+    position: 'lwf' as any,
     image_path: '/assets/cards/daasan.webp',
     sound_path: '',
     collection: 'Standard Collection',
