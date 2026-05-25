@@ -83,7 +83,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   
   -- Referral & Milestone Columns
   claimed_invite_milestones INTEGER[] DEFAULT '{}'::INTEGER[] NOT NULL,
-  reward_tickets INTEGER DEFAULT 0 NOT NULL
+  reward_tickets INTEGER DEFAULT 0 NOT NULL,
+  role TEXT DEFAULT 'player' NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_profiles_username ON public.profiles(username);
