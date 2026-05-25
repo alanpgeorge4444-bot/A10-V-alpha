@@ -9,7 +9,10 @@ Bronze cards=
 
 
 Silver cards=
-
+Ajin:att-70/def-68/ovr-69
+Alan:att-70/def-69/ovr-70
+Vijayan:att-66/def-67/ovr-67
+Daasan:att-67/def-69/ovr-68
 
 
 Gold cards=

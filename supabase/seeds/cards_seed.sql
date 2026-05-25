@@ -90,6 +90,66 @@ VALUES
     'limited'::public.release_type,
     90,
     88
+  ),
+  (
+    '00000000-0000-0000-0000-000000000007',
+    'ajin_silver',
+    'Ajin',
+    'silver'::public.rarity_type,
+    69,
+    'rb'::public.position_type,
+    '/assets/cards/ajin.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type,
+    70,
+    68
+  ),
+  (
+    '00000000-0000-0000-0000-000000000008',
+    'alan_silver',
+    'Alan',
+    'silver'::public.rarity_type,
+    70,
+    'lb'::public.position_type,
+    '/assets/cards/alan.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type,
+    70,
+    69
+  ),
+  (
+    '00000000-0000-0000-0000-000000000009',
+    'vijayan_silver',
+    'Vijayan',
+    'silver'::public.rarity_type,
+    67,
+    'gk'::public.position_type,
+    '/assets/cards/vijayan.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type,
+    66,
+    67
+  ),
+  (
+    '00000000-0000-0000-0000-000000000010',
+    'daasan_silver',
+    'Daasan',
+    'silver'::public.rarity_type,
+    68,
+    'lw'::public.position_type,
+    '/assets/cards/daasan.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type,
+    67,
+    69
   )
 ON CONFLICT (slug) DO UPDATE
 SET
