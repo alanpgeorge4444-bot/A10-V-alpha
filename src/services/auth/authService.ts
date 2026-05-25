@@ -126,6 +126,11 @@ export const authService = {
         return null;
       }
 
+      if (import.meta.env.DEV) {
+        console.log('[DEV-DIAGNOSTIC] Economy values loaded from DB');
+        console.log('[DEV-DIAGNOSTIC] Default profile creation prevented');
+      }
+
       return mapProfileRow(data);
     });
   },

@@ -114,8 +114,9 @@ const Draw: React.FC = () => {
       setDrawRevealData({ step: 'revealed', card });
 
       // Play card voice line AFTER reveal completes
-      if (card.sound_path) {
-        audioManager.play(card.sound_path).catch(() => {});
+      const resolvedAudio = card.audio_url ?? card.audio ?? card.sound_path ?? '';
+      if (resolvedAudio) {
+        audioManager.play(resolvedAudio).catch(() => {});
       }
 
       // Stage 8B: ball_obtained reward notification (rarity-aware)

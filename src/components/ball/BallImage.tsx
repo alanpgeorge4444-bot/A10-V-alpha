@@ -29,6 +29,18 @@ export const BallImage: React.FC<BallImageProps> = ({
     if (imgRef.current && imgRef.current.complete) {
       setIsLoading(false);
     }
+
+    const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
+                  (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
+
+    if (isDev && imagePath) {
+      const isStatic = !imagePath.startsWith('http') && !imagePath.startsWith('blob:');
+      if (isStatic) {
+        console.log('[DEV-DIAGNOSTIC] Fallback static image used');
+      } else {
+        console.log('[DEV-DIAGNOSTIC] Resolved runtime image asset');
+      }
+    }
   }, [imagePath]);
 
   const initial = React.useMemo(() => {

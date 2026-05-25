@@ -56,52 +56,102 @@ interface UserState {
 export const useUserStore = create<UserState>((set, get) => ({
   profile: null, // Start with no active profile (loaded dynamically upon sign-in/hydration)
   isLoading: false,
-  setProfile: (profile) => set({ profile }),
+  setProfile: (profile) => {
+    if (profile && import.meta.env.DEV) {
+      if (profile.drawCredits === 0) {
+        console.log('[DEV-DIAGNOSTIC] Detected valid zero balance');
+      }
+      if (profile.rewardTickets === 0) {
+        console.log('[DEV-DIAGNOSTIC] Detected valid zero balance');
+      }
+    }
+    set({ profile });
+  },
   deductCredits: (amount) => {
     const state = get();
     if (!state.profile || state.profile.drawCredits < amount) {
       return false;
     }
-    set({
-      profile: {
-        ...state.profile,
-        drawCredits: state.profile.drawCredits - amount,
-      },
-    });
+    const newCredits = state.profile.drawCredits - amount;
+    const updatedProfile = {
+      ...state.profile,
+      drawCredits: newCredits,
+    };
+    set({ profile: updatedProfile });
+
+    if (import.meta.env.DEV) {
+      console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
+    }
+
+    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
+      saveMockProfile(updatedProfile);
+    } else {
+      profileService.updateProfile(state.profile.id, { drawCredits: newCredits });
+    }
     return true;
   },
   addCredits: (amount) => {
     const state = get();
     if (!state.profile) return;
-    set({
-      profile: {
-        ...state.profile,
-        drawCredits: state.profile.drawCredits + amount,
-      },
-    });
+    const newCredits = state.profile.drawCredits + amount;
+    const updatedProfile = {
+      ...state.profile,
+      drawCredits: newCredits,
+    };
+    set({ profile: updatedProfile });
+
+    if (import.meta.env.DEV) {
+      console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
+    }
+
+    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
+      saveMockProfile(updatedProfile);
+    } else {
+      profileService.updateProfile(state.profile.id, { drawCredits: newCredits });
+    }
   },
   deductTickets: (amount) => {
     const state = get();
     if (!state.profile || (state.profile.rewardTickets ?? 0) < amount) {
       return false;
     }
-    set({
-      profile: {
-        ...state.profile,
-        rewardTickets: (state.profile.rewardTickets ?? 0) - amount,
-      },
-    });
+    const newTickets = (state.profile.rewardTickets ?? 0) - amount;
+    const updatedProfile = {
+      ...state.profile,
+      rewardTickets: newTickets,
+    };
+    set({ profile: updatedProfile });
+
+    if (import.meta.env.DEV) {
+      console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
+    }
+
+    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
+      saveMockProfile(updatedProfile);
+    } else {
+      profileService.updateProfile(state.profile.id, { rewardTickets: newTickets });
+    }
     return true;
   },
   addTickets: (amount) => {
     const state = get();
     if (!state.profile) return;
-    set({
-      profile: {
-        ...state.profile,
-        rewardTickets: (state.profile.rewardTickets ?? 0) + amount,
-      },
-    });
+    const newTickets = (state.profile.rewardTickets ?? 0) + amount;
+    const updatedProfile = {
+      ...state.profile,
+      rewardTickets: newTickets,
+    };
+    set({ profile: updatedProfile });
+
+    if (import.meta.env.DEV) {
+      console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
+    }
+
+    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
+      saveMockProfile(updatedProfile);
+    } else {
+      profileService.updateProfile(state.profile.id, { rewardTickets: newTickets });
+    }
   },
   addXp: async (amount: number) => {
     const state = get();
@@ -239,6 +289,10 @@ export const useUserStore = create<UserState>((set, get) => ({
     };
     set({ profile: updatedProfile });
     
+    if (import.meta.env.DEV) {
+      console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
+    }
+
     if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
       saveMockProfile(updatedProfile);
     } else {

@@ -1,8 +1,40 @@
 import { supabase } from '@/lib/supabase';
 import { safeServiceCall } from '@/utils/errorHandling';
 import type { ApiResponse } from '@/utils/errorHandling';
-import type { Card, MatchmakingSnapshot, BattleRecord, BattleShield } from '@/types';
-import { MOCK_CARDS } from '../cards/mockCardsData';
+import type { Card, MatchmakingSnapshot, BattleRecord, BattleShield, CardRarity, CardPosition } from '@/types';
+
+// Helper factory to generate safe, self-contained Card instances for predefined CPU opponents
+// without requiring references to the now-empty static fallback MOCK_CARDS array.
+function createOpponentCard(
+  id: string,
+  name: string,
+  position: CardPosition,
+  rarity: CardRarity,
+  power: number,
+  attackingPower: number,
+  defendingPower: number
+): Card {
+  const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${rarity}`;
+  return {
+    id,
+    slug,
+    name,
+    rarity,
+    power,
+    position,
+    image_path: `/assets/cards/placeholder.webp`,
+    sound_path: '',
+    collection: 'Standard Collection',
+    limited: rarity === 'legend',
+    release_type: rarity === 'legend' ? 'limited' : 'standard',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    attackingPower,
+    defendingPower,
+    overall: power,
+    is_active: true,
+  };
+}
 
 // ─── Predefined Mock Matchmaking Opponents ──────────────────────────────────
 // Seeding 3 opponents with different OVR levels (65, 80, 92) to test search expansion.
@@ -14,17 +46,17 @@ const MOCK_OPPONENTS_SNAPSHOTS: MatchmakingSnapshot[] = [
     level: 3,
     squad_power: 80,
     lineup: {
-      gk: { ...MOCK_CARDS[0], id: 'opp-gk-1', name: 'Gopal GK', position: 'gk', power: 78, attackingPower: 20, defendingPower: 85 } as Card,
-      lb: { ...MOCK_CARDS[0], id: 'opp-lb-1', name: 'Left Back Raju', position: 'lb', power: 76, attackingPower: 50, defendingPower: 80 } as Card,
-      cb1: { ...MOCK_CARDS[0], id: 'opp-cb1-1', name: 'Georgekutty', position: 'cb', power: 80, attackingPower: 40, defendingPower: 84 } as Card,
-      cb2: { ...MOCK_CARDS[0], id: 'opp-cb2-1', name: 'Subair CB', position: 'cb', power: 79, attackingPower: 40, defendingPower: 82 } as Card,
-      rb: { ...MOCK_CARDS[0], id: 'opp-rb-1', name: 'Right Back Shaji', position: 'rb', power: 77, attackingPower: 52, defendingPower: 81 } as Card,
-      dmf: { ...MOCK_CARDS[2], id: 'opp-dmf-1', name: 'Vasu Annan', position: 'dmf', power: 82, attackingPower: 68, defendingPower: 84 } as Card,
-      cmf1: { ...MOCK_CARDS[3], id: 'opp-cmf1-1', name: 'Rajamanikyam', position: 'cmf', power: 85, attackingPower: 84, defendingPower: 80 } as Card,
-      cmf2: { ...MOCK_CARDS[4], id: 'opp-cmf2-1', name: 'Aadu Thoma', position: 'cmf', power: 84, attackingPower: 82, defendingPower: 81 } as Card,
-      lwf: { ...MOCK_CARDS[1], id: 'opp-lwf-1', name: 'Chacko LWF', position: 'lwf', power: 80, attackingPower: 84, defendingPower: 45 } as Card,
-      cf: { ...MOCK_CARDS[1], id: 'opp-cf-1', name: 'Chaandhupottu', position: 'cf', power: 81, attackingPower: 86, defendingPower: 40 } as Card,
-      rwf: { ...MOCK_CARDS[1], id: 'opp-rwf-1', name: 'Balan RWF', position: 'rwf', power: 79, attackingPower: 82, defendingPower: 42 } as Card,
+      gk: createOpponentCard('opp-gk-1', 'Gopal GK', 'gk', 'white', 78, 20, 85),
+      lb: createOpponentCard('opp-lb-1', 'Left Back Raju', 'lb', 'white', 76, 50, 80),
+      cb1: createOpponentCard('opp-cb1-1', 'Georgekutty', 'cb', 'white', 80, 40, 84),
+      cb2: createOpponentCard('opp-cb2-1', 'Subair CB', 'cb', 'white', 79, 40, 82),
+      rb: createOpponentCard('opp-rb-1', 'Right Back Shaji', 'rb', 'white', 77, 52, 81),
+      dmf: createOpponentCard('opp-dmf-1', 'Vasu Annan', 'dmf', 'gold', 82, 68, 84),
+      cmf1: createOpponentCard('opp-cmf1-1', 'Rajamanikyam', 'cmf', 'black', 85, 84, 80),
+      cmf2: createOpponentCard('opp-cmf2-1', 'Aadu Thoma', 'cmf', 'legend', 84, 82, 81),
+      lwf: createOpponentCard('opp-lwf-1', 'Chacko LWF', 'lwf', 'white', 80, 84, 45),
+      cf: createOpponentCard('opp-cf-1', 'Chaandhupottu', 'cf', 'white', 81, 86, 40),
+      rwf: createOpponentCard('opp-rwf-1', 'Balan RWF', 'rwf', 'white', 79, 82, 42),
     },
   },
   {
@@ -34,17 +66,17 @@ const MOCK_OPPONENTS_SNAPSHOTS: MatchmakingSnapshot[] = [
     level: 5,
     squad_power: 65,
     lineup: {
-      gk: { ...MOCK_CARDS[0], id: 'opp-gk-2', name: 'Unni GK', position: 'gk', power: 64, attackingPower: 15, defendingPower: 68 } as Card,
-      lb: { ...MOCK_CARDS[0], id: 'opp-lb-2', name: 'LB Thomas', position: 'lb', power: 62, attackingPower: 40, defendingPower: 65 } as Card,
-      cb1: { ...MOCK_CARDS[0], id: 'opp-cb1-2', name: 'Georgekutty', position: 'cb', power: 66, attackingPower: 32, defendingPower: 70 } as Card,
-      cb2: { ...MOCK_CARDS[0], id: 'opp-cb2-2', name: 'CB Dasan', position: 'cb', power: 65, attackingPower: 32, defendingPower: 69 } as Card,
-      rb: { ...MOCK_CARDS[0], id: 'opp-rb-2', name: 'RB Vijayan', position: 'rb', power: 63, attackingPower: 42, defendingPower: 67 } as Card,
-      dmf: { ...MOCK_CARDS[2], id: 'opp-dmf-2', name: 'Vasu Annan', position: 'dmf', power: 67, attackingPower: 55, defendingPower: 69 } as Card,
-      cmf1: { ...MOCK_CARDS[3], id: 'opp-cmf1-2', name: 'Rajamanikyam', position: 'cmf', power: 68, attackingPower: 68, defendingPower: 64 } as Card,
-      cmf2: { ...MOCK_CARDS[4], id: 'opp-cmf2-2', name: 'Aadu Thoma', position: 'cmf', power: 69, attackingPower: 69, defendingPower: 65 } as Card,
-      lwf: { ...MOCK_CARDS[1], id: 'opp-lwf-2', name: 'LWF Appu', position: 'lwf', power: 64, attackingPower: 68, defendingPower: 35 } as Card,
-      cf: { ...MOCK_CARDS[1], id: 'opp-cf-2', name: 'Chaandhupottu', position: 'cf', power: 63, attackingPower: 67, defendingPower: 30 } as Card,
-      rwf: { ...MOCK_CARDS[1], id: 'opp-rwf-2', name: 'RWF Babu', position: 'rwf', power: 62, attackingPower: 65, defendingPower: 32 } as Card,
+      gk: createOpponentCard('opp-gk-2', 'Unni GK', 'gk', 'white', 64, 15, 68),
+      lb: createOpponentCard('opp-lb-2', 'LB Thomas', 'lb', 'white', 62, 40, 65),
+      cb1: createOpponentCard('opp-cb1-2', 'Georgekutty', 'cb', 'white', 66, 32, 70),
+      cb2: createOpponentCard('opp-cb2-2', 'CB Dasan', 'cb', 'white', 65, 32, 69),
+      rb: createOpponentCard('opp-rb-2', 'RB Vijayan', 'rb', 'white', 63, 42, 67),
+      dmf: createOpponentCard('opp-dmf-2', 'Vasu Annan', 'dmf', 'gold', 67, 55, 69),
+      cmf1: createOpponentCard('opp-cmf1-2', 'Rajamanikyam', 'cmf', 'black', 68, 68, 64),
+      cmf2: createOpponentCard('opp-cmf2-2', 'Aadu Thoma', 'cmf', 'legend', 69, 69, 65),
+      lwf: createOpponentCard('opp-lwf-2', 'LWF Appu', 'lwf', 'white', 64, 68, 35),
+      cf: createOpponentCard('opp-cf-2', 'Chaandhupottu', 'cf', 'white', 63, 67, 30),
+      rwf: createOpponentCard('opp-rwf-2', 'RWF Babu', 'rwf', 'white', 62, 65, 32),
     },
   },
   {
@@ -54,17 +86,17 @@ const MOCK_OPPONENTS_SNAPSHOTS: MatchmakingSnapshot[] = [
     level: 8,
     squad_power: 92,
     lineup: {
-      gk: { ...MOCK_CARDS[0], id: 'opp-gk-3', name: 'Suku GK', position: 'gk', power: 90, attackingPower: 25, defendingPower: 95 } as Card,
-      lb: { ...MOCK_CARDS[0], id: 'opp-lb-3', name: 'LB Sunny', position: 'lb', power: 88, attackingPower: 58, defendingPower: 92 } as Card,
-      cb1: { ...MOCK_CARDS[0], id: 'opp-cb1-3', name: 'Georgekutty', position: 'cb', power: 92, attackingPower: 48, defendingPower: 96 } as Card,
-      cb2: { ...MOCK_CARDS[0], id: 'opp-cb2-3', name: 'CB Koshy', position: 'cb', power: 91, attackingPower: 46, defendingPower: 94 } as Card,
-      rb: { ...MOCK_CARDS[0], id: 'opp-rb-3', name: 'RB Kurian', position: 'rb', power: 89, attackingPower: 60, defendingPower: 91 } as Card,
-      dmf: { ...MOCK_CARDS[2], id: 'opp-dmf-3', name: 'Vasu Annan', position: 'dmf', power: 93, attackingPower: 78, defendingPower: 95 } as Card,
-      cmf1: { ...MOCK_CARDS[3], id: 'opp-cmf1-3', name: 'Rajamanikyam', position: 'cmf', power: 95, attackingPower: 94, defendingPower: 90 } as Card,
-      cmf2: { ...MOCK_CARDS[4], id: 'opp-cmf2-3', name: 'Aadu Thoma', position: 'cmf', power: 94, attackingPower: 92, defendingPower: 91 } as Card,
-      lwf: { ...MOCK_CARDS[1], id: 'opp-lwf-3', name: 'LWF Stephen', position: 'lwf', power: 92, attackingPower: 96, defendingPower: 50 } as Card,
-      cf: { ...MOCK_CARDS[1], id: 'opp-cf-3', name: 'Chaandhupottu', position: 'cf', power: 93, attackingPower: 98, defendingPower: 45 } as Card,
-      rwf: { ...MOCK_CARDS[1], id: 'opp-rwf-3', name: 'RWF Antony', position: 'rwf', power: 90, attackingPower: 94, defendingPower: 48 } as Card,
+      gk: createOpponentCard('opp-gk-3', 'Suku GK', 'gk', 'white', 90, 25, 95),
+      lb: createOpponentCard('opp-lb-3', 'LB Sunny', 'lb', 'white', 88, 58, 92),
+      cb1: createOpponentCard('opp-cb1-3', 'Georgekutty', 'cb', 'white', 92, 48, 96),
+      cb2: createOpponentCard('opp-cb2-3', 'CB Koshy', 'cb', 'white', 91, 46, 94),
+      rb: createOpponentCard('opp-rb-3', 'RB Kurian', 'rb', 'white', 89, 60, 91),
+      dmf: createOpponentCard('opp-dmf-3', 'Vasu Annan', 'dmf', 'gold', 93, 78, 95),
+      cmf1: createOpponentCard('opp-cmf1-3', 'Rajamanikyam', 'cmf', 'black', 95, 94, 90),
+      cmf2: createOpponentCard('opp-cmf2-3', 'Aadu Thoma', 'cmf', 'legend', 94, 92, 91),
+      lwf: createOpponentCard('opp-lwf-3', 'LWF Stephen', 'lwf', 'white', 92, 96, 50),
+      cf: createOpponentCard('opp-cf-3', 'Chaandhupottu', 'cf', 'white', 93, 98, 45),
+      rwf: createOpponentCard('opp-rwf-3', 'RWF Antony', 'rwf', 'white', 90, 94, 48),
     },
   },
 ];

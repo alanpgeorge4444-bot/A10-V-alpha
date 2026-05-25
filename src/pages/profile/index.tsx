@@ -194,7 +194,10 @@ const ProfilePage: React.FC = () => {
                 {/* Audio Shout Trigger */}
                 <div className="w-full flex items-center justify-center gap-3.5 z-10 pt-1.5">
                   <button
-                    onClick={() => triggerShout(favoriteCard!.name, favoriteCard!.sound_path)}
+                    onClick={() => {
+                      const resolvedAudio = favoriteCard.audio_url ?? favoriteCard.audio ?? favoriteCard.sound_path ?? '';
+                      triggerShout(favoriteCard.name, resolvedAudio);
+                    }}
                     className={`px-5 py-2.5 rounded-xl border font-black text-[10px] uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
                       isPlayingShout === favoriteCard.name
                         ? 'bg-emerald-600 border-emerald-500 text-white scale-105 shadow-md shadow-emerald-600/20'

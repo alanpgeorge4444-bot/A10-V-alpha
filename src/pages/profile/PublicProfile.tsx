@@ -161,7 +161,10 @@ export const PublicProfile: React.FC = () => {
             </div>
 
             <button
-              onClick={() => triggerShout(favoriteCard.name, favoriteCard.sound_path)}
+              onClick={() => {
+                const resolvedAudio = favoriteCard.audio_url ?? favoriteCard.audio ?? favoriteCard.sound_path ?? '';
+                triggerShout(favoriteCard.name, resolvedAudio);
+              }}
               className={`p-3 rounded-xl border z-10 transition-all ${
                 isPlayingShout === favoriteCard.name
                   ? 'bg-emerald-600 border-emerald-500 text-white scale-105 animate-pulse'

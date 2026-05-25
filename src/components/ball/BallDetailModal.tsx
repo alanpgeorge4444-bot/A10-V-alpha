@@ -33,6 +33,7 @@ export const BallDetailModal: React.FC<BallDetailModalProps> = ({
 }) => {
   const showToast = useUiStore((state) => state.showToast);
   const [showStats, setShowStats] = useState(false);
+  const resolvedAudio = card ? (card.audio_url ?? card.audio ?? card.sound_path ?? '') : '';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -116,15 +117,15 @@ export const BallDetailModal: React.FC<BallDetailModalProps> = ({
           {onPlayShout && (
             <button
               onClick={onPlayShout}
-              disabled={isPlayingShout || !card.sound_path}
+              disabled={isPlayingShout || !resolvedAudio}
               className={`w-12 h-12 rounded-full border flex items-center justify-center transition-all outline-none cursor-pointer shadow-lg ${
-                !card.sound_path
+                !resolvedAudio
                   ? 'bg-slate-950 border-slate-900 text-slate-700 cursor-not-allowed opacity-40'
                   : isPlayingShout
                   ? 'bg-emerald-600 border-emerald-500 text-white animate-pulse'
-                  : 'bg-slate-900/60 hover:bg-slate-800 border-slate-800/80 text-slate-350 hover:text-white active:scale-90'
+                  : 'bg-slate-900/60 hover:bg-slate-850 border-slate-800/80 text-slate-350 hover:text-white active:scale-90'
               }`}
-              title={!card.sound_path ? 'No Voice preview available' : 'Play Voice Preview'}
+              title={!resolvedAudio ? 'No Voice preview available' : 'Play Voice Preview'}
             >
               <Volume2 className="w-5 h-5" />
             </button>

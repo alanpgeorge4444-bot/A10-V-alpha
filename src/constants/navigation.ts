@@ -20,6 +20,10 @@ export const ROUTES = {
   LOGIN: '/login',
   SIGNUP: '/signup',
   PUBLIC_PROFILE: '/u/:username',
+  ADMIN_DASHBOARD: '/admin',
+  ADMIN_CARDS: '/admin/cards',
+  ADMIN_CARD_CREATE: '/admin/cards/create',
+  ADMIN_CARD_EDIT: '/admin/cards/:slug/edit',
 } as const;
 
 export const ROUTE_CONFIGS: Record<string, RouteConfig> = {

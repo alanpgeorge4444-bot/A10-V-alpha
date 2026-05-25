@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { authService } from '@/services/auth/authService';
 import { useUserStore } from './useUserStore';
+import { useUiStore } from './useUiStore';
 import { logger } from '@/utils/logger';
 
 interface AuthState {
@@ -63,6 +64,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           logger.info('AUTH', `Session recovered on start. User: ${userId}`);
 
           // Sync database profile
+          if (import.meta.env.DEV) {
+            console.log('[DEV-DIAGNOSTIC] Profile hydration started');
+          }
           useUserStore.getState().setLoading(true);
           const profileRes = await authService.getUserProfile(userId);
           useUserStore.getState().setLoading(false);
@@ -77,6 +81,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               isHydrated: true,
             });
             return;
+          } else {
+            logger.warn('AUTH', `Profile missing for user ${userId} on initialization.`);
+            useUiStore.getState().showToast(
+              'Profile not found in database. Please register a new club or verify your schema.',
+              'error'
+            );
           }
         }
       } catch (err) {
@@ -104,11 +114,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // Skip fetching profile again if already verified and matching
         if (currentState.isAuthenticated && currentState.userId === userId) {
           set({ sessionToken: token }); // Just update access token
+          if (import.meta.env.DEV) {
+            console.log('[DEV-DIAGNOSTIC] Hydration race condition prevented');
+          }
           return;
         }
 
         logger.info('AUTH', `Auth subscription triggered sign-in. User: ${userId}`);
         
+        if (import.meta.env.DEV) {
+          console.log('[DEV-DIAGNOSTIC] Profile hydration started');
+        }
         useUserStore.getState().setLoading(true);
         const profileRes = await authService.getUserProfile(userId);
         useUserStore.getState().setLoading(false);
@@ -125,6 +141,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         } else {
           // If profile could not be found, sign out to prevent broken state
           logger.warn('AUTH', `Profile missing for user ${userId}. Logging out.`);
+          useUiStore.getState().showToast(
+            'Profile not found in database. Please register a new club or verify your schema.',
+            'error'
+          );
           authService.signOut();
         }
       } else {

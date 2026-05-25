@@ -43,7 +43,12 @@ CREATE TABLE IF NOT EXISTS public.cards (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
   "attackingPower" INTEGER DEFAULT 0 NOT NULL CHECK ("attackingPower" >= 0 AND "attackingPower" <= 150),
-  "defendingPower" INTEGER DEFAULT 0 NOT NULL CHECK ("defendingPower" >= 0 AND "defendingPower" <= 150)
+  "defendingPower" INTEGER DEFAULT 0 NOT NULL CHECK ("defendingPower" >= 0 AND "defendingPower" <= 150),
+  is_active BOOLEAN DEFAULT TRUE NOT NULL,
+  available_in_standard_pool BOOLEAN DEFAULT TRUE NOT NULL,
+  available_in_starter_pool BOOLEAN DEFAULT FALSE NOT NULL,
+  hidden_from_recruit BOOLEAN DEFAULT FALSE NOT NULL,
+  event_only BOOLEAN DEFAULT FALSE NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_cards_rarity ON public.cards(rarity);
@@ -807,4 +812,9 @@ SET
   release_type = EXCLUDED.release_type,
   "attackingPower" = EXCLUDED."attackingPower",
   "defendingPower" = EXCLUDED."defendingPower",
+  is_active = EXCLUDED.is_active,
+  available_in_standard_pool = EXCLUDED.available_in_standard_pool,
+  available_in_starter_pool = EXCLUDED.available_in_starter_pool,
+  hidden_from_recruit = EXCLUDED.hidden_from_recruit,
+  event_only = EXCLUDED.event_only,
   updated_at = NOW();

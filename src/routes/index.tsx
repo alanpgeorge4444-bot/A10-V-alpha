@@ -18,6 +18,14 @@ const PublicProfile = lazy(() => import('@/pages/profile/PublicProfile'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const SignupPage = lazy(() => import('@/pages/auth/SignupPage'));
 
+// Admin pages and protection wrappers
+const AdminProtectedRoute = lazy(() => import('@/components/layout/AdminProtectedRoute'));
+const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
+const AdminDashboard = lazy(() => import('@/pages/admin'));
+const AdminCardList = lazy(() => import('@/pages/admin/AdminCardList'));
+const AdminCardCreate = lazy(() => import('@/pages/admin/AdminCardCreate'));
+const AdminCardEdit = lazy(() => import('@/pages/admin/AdminCardEdit'));
+
 /**
  * Route guard that prevents logged-in users from accessing authentication pages (LoginPage, SignupPage)
  */
@@ -133,6 +141,21 @@ export const AppRouter: React.FC = () => {
               </ProtectedRoute>
             } 
           />
+
+          {/* Protected Admin Console and CRUD manager layout */}
+          <Route
+            path={ROUTES.ADMIN_DASHBOARD}
+            element={
+              <AdminProtectedRoute>
+                <AdminLayout />
+              </AdminProtectedRoute>
+            }
+          >
+            <Route index element={<AdminDashboard />} />
+            <Route path="cards" element={<AdminCardList />} />
+            <Route path="cards/create" element={<AdminCardCreate />} />
+            <Route path="cards/:slug/edit" element={<AdminCardEdit />} />
+          </Route>
 
           {/* Catch-all 404 Offside Screen */}
           <Route path="*" element={<NotFoundScreen />} />

@@ -731,7 +731,7 @@ const SquadPage: React.FC = () => {
                         <>
                           <BallImage
                             name={card.name}
-                            imagePath={card.image_path}
+                            imagePath={card.image_url ?? card.image ?? card.image_path ?? '/assets/cards/placeholder.png'}
                             rarity={card.rarity}
                             className="w-8 h-8 object-contain"
                           />

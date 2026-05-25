@@ -55,8 +55,9 @@ export const DailyRewardPanel: React.FC = () => {
           setRewardDrawnCard(drawnCard);
           // Play card sound preview
           const cardObj = (drawnCard.card || drawnCard) as Card;
-          if (cardObj.sound_path) {
-            audioManager.play(cardObj.sound_path).catch(() => {});
+          const resolvedAudio = cardObj.audio_url ?? cardObj.audio ?? cardObj.sound_path ?? '';
+          if (resolvedAudio) {
+            audioManager.play(resolvedAudio).catch(() => {});
           }
         }
       }

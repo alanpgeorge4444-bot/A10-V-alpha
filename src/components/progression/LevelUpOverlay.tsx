@@ -12,8 +12,11 @@ export const LevelUpOverlay: React.FC = () => {
   const { oldLevel, newLevel, rewards, rewardCard } = levelUpAnimationData;
 
   React.useEffect(() => {
-    if (rewardCard && rewardCard.sound_path) {
-      audioManager.play(rewardCard.sound_path).catch(() => {});
+    if (rewardCard) {
+      const resolvedAudio = rewardCard.audio_url ?? rewardCard.audio ?? rewardCard.sound_path ?? '';
+      if (resolvedAudio) {
+        audioManager.play(resolvedAudio).catch(() => {});
+      }
     }
   }, [rewardCard]);
 

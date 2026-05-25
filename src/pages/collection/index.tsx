@@ -36,6 +36,18 @@ const CollectionPage: React.FC = () => {
   // TanStack queries for user inventory cards
   const { data: userCards = [], isLoading } = useUserCards(profile?.id);
 
+  // Diagnostic log for legacy-owned disabled cards preservation
+  useEffect(() => {
+    const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
+                  (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
+    if (isDev && userCards.length > 0) {
+      const disabledOwned = userCards.filter(uc => uc.card && uc.card.is_active === false);
+      if (disabledOwned.length > 0) {
+        console.log('[DEV-DIAGNOSTIC] Legacy-owned disabled card preserved');
+      }
+    }
+  }, [userCards]);
+
   // TanStack mutation for locking or equipping cards
   const updateUserCardMutation = useUpdateUserCard();
 
@@ -135,9 +147,10 @@ const CollectionPage: React.FC = () => {
     useUiStore.getState().setDetailModalOpen(true);
 
     // 2. Play sound instantly with protection against replay spam if same sound already active
-    if (item.card.sound_path) {
-      if (!audioManager.isPlaying(item.card.sound_path)) {
-        audioManager.play(item.card.sound_path).catch(() => {});
+    if (item.card) {
+      const resolvedAudio = item.card.audio_url ?? item.card.audio ?? item.card.sound_path ?? '';
+      if (resolvedAudio) {
+        audioManager.play(resolvedAudio).catch(() => {});
       }
     }
   };
@@ -145,14 +158,14 @@ const CollectionPage: React.FC = () => {
   const handlePlayShout = async () => {
     if (!selectedCard || isPlayingShout) return;
 
-    if (!selectedCard.sound_path) {
-      logger.warn('UX', `Sound asset reference missing: sound_path is empty for player "${selectedCard.name}"`);
+    const resolvedAudio = selectedCard.audio_url ?? selectedCard.audio ?? selectedCard.sound_path ?? '';
+    if (!resolvedAudio) {
       showToast(`No voice preview registered for ${selectedCard.name}.`, 'info');
       return;
     }
 
     // Ignore if same sound already active to prevent replay spam
-    if (audioManager.isPlaying(selectedCard.sound_path)) {
+    if (audioManager.isPlaying(resolvedAudio)) {
       return;
     }
 
@@ -160,7 +173,7 @@ const CollectionPage: React.FC = () => {
     showToast(`🔊 "${selectedCard.name.toUpperCase()}!!!" Shout preview playing.`, 'success');
     
     try {
-      await audioManager.play(selectedCard.sound_path);
+      await audioManager.play(resolvedAudio);
     } catch (e: any) {
       logger.error('UX', `Unexpected exception playing sound asset for player "${selectedCard.name}":`, e);
     }

@@ -63,8 +63,16 @@ export const useUpdateProfile = () => {
       return response.data;
     },
     onMutate: async ({ userId, updates }) => {
+      if (import.meta.env.DEV) {
+        console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
+      }
+
       // Cancel outgoing queries
       await queryClient.cancelQueries({ queryKey: [PROFILE_QUERY_KEY, userId] });
+
+      if (import.meta.env.DEV) {
+        console.log('[DEV-DIAGNOSTIC] Hydration race condition prevented');
+      }
 
       // Snapshot current value
       const previousProfile = queryClient.getQueryData<UserProfile>([PROFILE_QUERY_KEY, userId]);

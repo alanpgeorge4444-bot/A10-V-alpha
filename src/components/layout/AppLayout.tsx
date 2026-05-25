@@ -86,6 +86,30 @@ export const AppLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const isAuthPage = location.pathname === '/login' || location.pathname === '/signup';
   const hideNav = currentRoute.hideNav || isAuthPage;
+  const isAdminPage = location.pathname.startsWith('/admin');
+
+  if (isAdminPage) {
+    return (
+      <MobileContainer>
+        {children}
+        
+        {/* Toast Overlay for admin alerts */}
+        {toastMessage && (
+          <div className="absolute left-4 right-4 z-50 top-6">
+            <div className={`p-3.5 rounded-xl border backdrop-blur-md text-xs font-semibold shadow-lg text-center transition-all ${
+              toastType === 'success' 
+                ? 'bg-emerald-950/80 border-emerald-800 text-emerald-300' 
+                : toastType === 'error'
+                  ? 'bg-rose-950/80 border-rose-800 text-rose-300' 
+                  : 'bg-slate-900/90 border-slate-700 text-slate-200'
+            }`}>
+              {toastMessage}
+            </div>
+          </div>
+        )}
+      </MobileContainer>
+    );
+  }
 
   return (
     <MobileContainer>

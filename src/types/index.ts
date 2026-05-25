@@ -20,6 +20,25 @@ export interface Card {
   updated_at: string;
   attackingPower: number;
   defendingPower: number;
+
+  // Unified properties for dynamic database compatibility
+  overall?: number;
+  image_url?: string;
+  audio_url?: string | null;
+  details?: string | null;
+  is_active?: boolean;
+
+  // Static/dynamic compatible properties for unified asset strategy
+  image?: string;
+  audio?: string | null;
+
+  // Recruit visibility & pool control fields
+  available_in_standard_pool?: boolean;
+  available_in_starter_pool?: boolean;
+  hidden_from_recruit?: boolean;
+  event_only?: boolean;
+
+  // future optional economy metadata (e.g. catalogValue for transfer markets / auctions)
 }
 
 export interface UserCard {
@@ -61,6 +80,7 @@ export interface UserProfile {
   referredById?: string;
   claimedInviteMilestones?: number[];
   createdAt: string;
+  role: 'player' | 'admin';
 
   // Expanded fields for Stage 6 User Identity
   displayName?: string | null;
