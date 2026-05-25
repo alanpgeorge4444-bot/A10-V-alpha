@@ -1,6 +1,6 @@
 import React from 'react';
 import type { UserProfile } from '@/types';
-import { AVATAR_PRESETS, BANNER_PRESETS } from '@/constants/presets';
+
 import { calculateLevelData } from '@/utils/progression';
 
 interface ProfileHeaderProps {
@@ -15,8 +15,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onEditClick,
 }) => {
   try {
-    const avatarPreset = AVATAR_PRESETS.find((p) => p.id === profile.avatarType) || AVATAR_PRESETS[0];
-    const bannerPreset = BANNER_PRESETS.find((p) => p.id === profile.bannerType) || BANNER_PRESETS[0];
+
     const levelData = calculateLevelData(profile.xp);
 
     return (
@@ -24,8 +23,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         <div className="font-extrabold text-sm uppercase tracking-wider text-emerald-400">Manager Profile Details</div>
         <div className="text-xs">Username: @{profile.username}</div>
         <div className="text-xs">Display Name: {profile.displayName || 'None'}</div>
-        <div className="text-xs">Banner: {bannerPreset.name} ({bannerPreset.gradient})</div>
-        <div className="text-xs">Avatar: {avatarPreset.name}</div>
+
         <div className="text-xs">Level: {levelData.level}</div>
         {isEditable && onEditClick && (
           <button 
