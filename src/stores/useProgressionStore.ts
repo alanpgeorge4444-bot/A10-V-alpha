@@ -303,7 +303,7 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
         );
 
         // DEV-only logging for synchronization diagnostics
-        const isDev = (typeof (globalThis as unknown as { process?: { env?: { NODE_ENV?: string } } }).process !== 'undefined' && (globalThis as unknown as { process?: { env?: { NODE_ENV?: string } } }).process.env?.NODE_ENV === 'development') || 
+        const isDev = (typeof (globalThis as unknown as { process?: { env?: { NODE_ENV?: string } } }).process !== 'undefined' && (globalThis as unknown as { process?: { env?: { NODE_ENV?: string } } }).process?.env?.NODE_ENV === 'development') || 
                       (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
         if (isDev) {
           console.log('[ProgressionStore] Starter mission sync triggered', {
@@ -325,6 +325,9 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
     },
 
     claimMissionReward: async (missionId, userId, addCredits, addTickets) => {
+      if (userId !== useUserStore.getState().profile?.id) {
+        console.warn('[ProgressionStore] Warning: userId mismatch in claimMissionReward');
+      }
       const state = get();
       const mission = state.missions.find((m) => m.id === missionId);
       if (!mission || !mission.completed || mission.claimed) {

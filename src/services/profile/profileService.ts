@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { safeServiceCall } from '@/utils/errorHandling';
 import type { ApiResponse } from '@/utils/errorHandling';
-import type { UserProfile } from '@/types';
+import type { UserProfile, Mission } from '@/types';
 import type { Database } from '@/types/database';
 
 // Mock IDs matching authService.ts
@@ -98,7 +98,7 @@ export const mapProfileRow = (row: Database['public']['Tables']['profiles']['Row
     referredById: row.referred_by_id || undefined,
     claimedInviteMilestones: row.claimed_invite_milestones ?? [],
     createdAt: row.created_at,
-    role: row.role || 'player',
+    role: (row.role as 'player' | 'admin') || 'player',
     
     displayName: row.display_name,
     bio: row.bio,
@@ -115,7 +115,7 @@ export const mapProfileRow = (row: Database['public']['Tables']['profiles']['Row
 
     dailyStreak: row.daily_streak ?? 0,
     lastClaimedDate: row.last_claimed_date ?? null,
-    missions: row.missions ?? [],
+    missions: (row.missions as unknown as Mission[]) ?? [],
     starterClaimed: row.starter_claimed ?? false,
     starterDrawsRemaining: row.starter_draws_remaining ?? 15,
     starterCompleted: row.starter_completed ?? false,
@@ -183,7 +183,7 @@ export const profileService = {
 
       if (updates.dailyStreak !== undefined) dbUpdates.daily_streak = updates.dailyStreak;
       if (updates.lastClaimedDate !== undefined) dbUpdates.last_claimed_date = updates.lastClaimedDate;
-      if (updates.missions !== undefined) dbUpdates.missions = updates.missions;
+      if (updates.missions !== undefined) dbUpdates.missions = updates.missions as unknown as Database['public']['Tables']['profiles']['Update']['missions'];
       if (updates.starterClaimed !== undefined) dbUpdates.starter_claimed = updates.starterClaimed;
       if (updates.starterDrawsRemaining !== undefined) dbUpdates.starter_draws_remaining = updates.starterDrawsRemaining;
       if (updates.starterCompleted !== undefined) dbUpdates.starter_completed = updates.starterCompleted;

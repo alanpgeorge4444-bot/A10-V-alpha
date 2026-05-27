@@ -4,7 +4,7 @@ import { useUserStore } from '@/stores/useUserStore';
 import { useUiStore } from '@/stores/useUiStore';
 import { useProgressionStore } from '@/stores/useProgressionStore';
 import { useStarterSquadStore, TOTAL_STARTER_DRAWS } from '@/stores/useStarterSquadStore';
-import type { Mission } from '@/stores/useProgressionStore';
+import type { Mission } from '@/types';
 import { Coins, Ticket, Check, ChevronRight } from 'lucide-react';
 
 export const StarterMissionsPanel: React.FC = () => {
@@ -22,7 +22,7 @@ export const StarterMissionsPanel: React.FC = () => {
   React.useEffect(() => {
     const drawsUsed = starterCompleted ? TOTAL_STARTER_DRAWS : TOTAL_STARTER_DRAWS - drawsRemaining;
     syncStarterRecruitmentMission(drawsUsed, TOTAL_STARTER_DRAWS);
-  }, [drawsRemaining, starterCompleted]);
+  }, [drawsRemaining, starterCompleted, syncStarterRecruitmentMission]);
 
   if (!profile) return null;
 
@@ -39,8 +39,9 @@ export const StarterMissionsPanel: React.FC = () => {
     try {
       await claimMissionReward(mission.id, profile.id, addCredits, addTickets);
       showToast(`Claimed reward for completing "${mission.title}"!`, 'success');
-    } catch (e: any) {
-      showToast(e.message || 'Failed to claim mission reward.', 'error');
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Failed to claim mission reward.';
+      showToast(errMsg, 'error');
     } finally {
       setClaimingId(null);
     }
