@@ -565,6 +565,12 @@ export interface Database {
         }
         Returns: string | null
       }
+      draw_starter_card_transaction: {
+        Args: {
+          p_user_id: string
+        }
+        Returns: Json
+      }
       draw_card_pack: {
         Args: {
           p_user_id: string

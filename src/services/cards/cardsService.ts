@@ -390,24 +390,17 @@ export const cardsService = {
         return newCard;
       }
 
-      // 5. Real Supabase insert
-      const { data, error } = await supabase
-        .from('user_cards')
-        .insert({
-          user_id: userId,
-          card_id: card.id,
-          equipped: false,
-          locked: false,
-        })
-        .select('*, card:cards(*)')
-        .single();
+      // 5. Real Supabase RPC transaction
+      const { data, error } = await supabase.rpc('draw_starter_card_transaction', {
+        p_user_id: userId,
+      });
 
       if (error) throw error;
-      const userCard = data as any;
+      const userCard = data as unknown as UserCard;
       if (userCard && userCard.card) {
         userCard.card = normalizeCard(userCard.card);
       }
-      return userCard as UserCard;
+      return userCard;
     });
   },
 

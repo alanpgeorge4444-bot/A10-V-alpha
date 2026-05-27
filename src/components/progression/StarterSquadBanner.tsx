@@ -93,14 +93,26 @@ export const StarterSquadBanner: React.FC = () => {
         audioManager.preloadAndUnlock(resolvedAudio);
       }
 
-      // Invalidate collection cache
+      // Invalidate collection and profile caches
       queryClient.invalidateQueries({ queryKey: ['inventory', profile.id] });
+      queryClient.invalidateQueries({ queryKey: ['profile', profile.id] });
 
-      // Decrement starter draw counter (persisted)
-      consumeStarterDraw();
+      const isMock = localStorage.getItem('a10-mock-session') === 'true' || profile.id === '00000000-0000-0000-0000-000000000000';
+      if (isMock) {
+        // Decrement starter draw counter (persisted locally)
+        consumeStarterDraw();
+      } else {
+        // Fetch updated profile from Supabase and sync to Zustand
+        const { authService } = await import('@/services/auth/authService');
+        const profileRes = await authService.getUserProfile(profile.id);
+        if (profileRes.success && profileRes.data) {
+          useUserStore.getState().setProfile(profileRes.data);
+        }
+      }
 
       // Sync the starter_recruitment mission in StarterMissionsPanel
-      const newDrawsUsed = (TOTAL_STARTER_DRAWS - drawsRemaining) + 1; // +1 because consumeStarterDraw hasn't re-rendered yet
+      const finalRemaining = isMock ? (drawsRemaining - 1) : (useUserStore.getState().profile?.starterDrawsRemaining ?? drawsRemaining);
+      const newDrawsUsed = TOTAL_STARTER_DRAWS - finalRemaining;
       useProgressionStore.getState().syncStarterRecruitmentMission(
         Math.min(newDrawsUsed, TOTAL_STARTER_DRAWS),
         TOTAL_STARTER_DRAWS
