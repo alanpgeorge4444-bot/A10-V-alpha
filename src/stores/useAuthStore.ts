@@ -3,6 +3,10 @@ import { authService } from '@/services/auth/authService';
 import { useUserStore } from './useUserStore';
 import { useUiStore } from './useUiStore';
 import { logger } from '@/utils/logger';
+import { queryClient } from '@/lib/queryClient';
+import { useProgressionStore } from './useProgressionStore';
+import { useStarterSquadStore } from './useStarterSquadStore';
+import { useBattleStore } from './useBattleStore';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -32,6 +36,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       await authService.signOut();
       useUserStore.getState().setProfile(null);
+      
+      // Reset progression, starter squad, and battle states
+      useProgressionStore.getState().resetProgression();
+      useStarterSquadStore.getState().resetStarterSquad();
+      useBattleStore.getState().resetBattleState();
+
+      // Clear React Query cache completely
+      queryClient.clear();
+
       set({
         isAuthenticated: false,
         sessionToken: null,

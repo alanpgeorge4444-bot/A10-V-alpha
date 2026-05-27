@@ -2,6 +2,9 @@ import React, { useEffect } from 'react';
 import { BallCard } from '@/components/ball/BallCard';
 import { Sparkles } from 'lucide-react';
 import type { Card } from '@/types';
+import { audioManager } from '@/utils/audioManager';
+import { getResolvedCardAudio } from '@/services/cards/cardSchemaService';
+
 
 /**
  * DrawRevealOverlay
@@ -49,6 +52,26 @@ export const DrawRevealOverlay: React.FC<DrawRevealOverlayProps> = ({
       // Restore on unmount / close
       scrollContainer.style.overflow = savedOverflow;
       scrollContainer.scrollTop = savedScrollTop;
+    };
+  }, [isVisible]);
+
+  // Play card voice line AFTER reveal completes
+  useEffect(() => {
+    if (step === 'revealed' && card) {
+      const resolvedAudio = getResolvedCardAudio(card);
+      if (resolvedAudio) {
+        audioManager.play(resolvedAudio).catch(() => {});
+      }
+    }
+  }, [step, card]);
+
+  // Clean up audio on close or unmount
+  useEffect(() => {
+    if (!isVisible) {
+      audioManager.stopAndClear();
+    }
+    return () => {
+      audioManager.stopAndClear();
     };
   }, [isVisible]);
 

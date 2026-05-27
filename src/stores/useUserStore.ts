@@ -160,7 +160,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     let currentXp = state.profile.xp + amount;
     let currentLevel = state.profile.level;
     let leveledUp = false;
-    let rewardLabels: string[] = [];
+    const rewardLabels: string[] = [];
     let rewardCard: UserCard | null = null;
 
     // Check level ups

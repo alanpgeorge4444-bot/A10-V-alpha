@@ -81,7 +81,7 @@ test.describe('Authentication Layout and DOM Verification', () => {
     await expect(page.locator('label[for="signup-confirm"]')).toHaveText('Confirm Password');
     await expect(page.locator('input#signup-confirm')).toHaveAttribute('type', 'password');
 
-    await expect(page.locator('label[for="signup-referral"]')).toHaveText('Referral Code (Optional)');
+    await expect(page.locator('label[for="signup-referral"]')).toHaveText('Invite Code (Optional)');
     await expect(page.locator('input#signup-referral')).toBeVisible();
 
     // 3. Verify Registration Submit Button

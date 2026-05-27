@@ -9,13 +9,14 @@
  *   completed  → all 15 draws used — banner permanently hidden
  *
  * Architecture:
- *   - Persisted in localStorage under 'a10_starter_squad_state'
+ *   - Synced with the Supabase profiles database table
  *   - Consumed by StarterSquadBanner (EventDraws) and StarterOnboardingPopup
  *   - Prepared for Stage 10H (White Ball economy split)
  */
 import { create } from 'zustand';
+import { useUserStore } from './useUserStore';
+import type { UserProfile } from '@/types';
 
-const STORAGE_KEY = 'a10_starter_squad_state';
 const TOTAL_STARTER_DRAWS = 15;
 
 interface StarterSquadState {
@@ -29,6 +30,8 @@ interface StarterSquadState {
   showOnboardingPopup: boolean;
 
   // ── Actions ──────────────────────────────────────────────────────────────────
+  syncFromProfile: (profile: UserProfile | null) => void;
+  resetStarterSquad: () => void;
   /** Called on first claim — activates the entitlement and shows popup */
   claimStarterPack: () => void;
   /** Decrements one draw — call after each successful starter draw */
@@ -43,42 +46,44 @@ interface StarterSquadState {
   resetForTesting: () => 'ok' | 'blocked';
 }
 
-const loadState = (): Pick<StarterSquadState, 'claimed' | 'drawsRemaining' | 'completed' | 'showOnboardingPopup'> => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        claimed: parsed.claimed ?? false,
-        drawsRemaining: parsed.drawsRemaining ?? TOTAL_STARTER_DRAWS,
-        completed: parsed.completed ?? false,
-        showOnboardingPopup: parsed.showOnboardingPopup ?? false,
-      };
-    }
-  } catch {
-    // Fallback on corrupted data
-  }
+export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
   return {
     claimed: false,
     drawsRemaining: TOTAL_STARTER_DRAWS,
     completed: false,
     showOnboardingPopup: false,
-  };
-};
 
-const persist = (state: Pick<StarterSquadState, 'claimed' | 'drawsRemaining' | 'completed' | 'showOnboardingPopup'>) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Storage write failure — non-fatal
-  }
-};
+    syncFromProfile: (profile) => {
+      if (!profile) return;
+      const current = get();
+      const nextClaimed = profile.starterClaimed ?? false;
+      const nextDraws = profile.starterDrawsRemaining ?? TOTAL_STARTER_DRAWS;
+      const nextCompleted = profile.starterCompleted ?? false;
+      const nextShow = profile.starterShowOnboarding ?? false;
 
-export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
-  const initial = loadState();
+      if (
+        current.claimed !== nextClaimed ||
+        current.drawsRemaining !== nextDraws ||
+        current.completed !== nextCompleted ||
+        current.showOnboardingPopup !== nextShow
+      ) {
+        set({
+          claimed: nextClaimed,
+          drawsRemaining: nextDraws,
+          completed: nextCompleted,
+          showOnboardingPopup: nextShow,
+        });
+      }
+    },
 
-  return {
-    ...initial,
+    resetStarterSquad: () => {
+      set({
+        claimed: false,
+        drawsRemaining: TOTAL_STARTER_DRAWS,
+        completed: false,
+        showOnboardingPopup: false,
+      });
+    },
 
     claimStarterPack: () => {
       const state = get();
@@ -91,7 +96,14 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
         showOnboardingPopup: true,
       };
       set(next);
-      persist(next);
+
+      // Save to Supabase/Zustand profile
+      useUserStore.getState().updateProfile({
+        starterClaimed: true,
+        starterDrawsRemaining: TOTAL_STARTER_DRAWS,
+        starterCompleted: false,
+        starterShowOnboarding: true,
+      });
     },
 
     consumeStarterDraw: () => {
@@ -108,7 +120,12 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
         showOnboardingPopup: state.showOnboardingPopup,
       };
       set(next);
-      persist(next);
+
+      // Save to Supabase/Zustand profile
+      useUserStore.getState().updateProfile({
+        starterDrawsRemaining: nextRemaining,
+        starterCompleted: nextCompleted,
+      });
     },
 
     dismissOnboardingPopup: () => {
@@ -120,7 +137,11 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
         showOnboardingPopup: false,
       };
       set(next);
-      persist(next);
+
+      // Save to Supabase/Zustand profile
+      useUserStore.getState().updateProfile({
+        starterShowOnboarding: false,
+      });
     },
 
     resetForTesting: () => {
@@ -136,10 +157,29 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
         showOnboardingPopup: true,
       };
       set(next);
-      persist(next);
+
+      // Save to Supabase/Zustand profile
+      useUserStore.getState().updateProfile({
+        starterClaimed: true,
+        starterDrawsRemaining: TOTAL_STARTER_DRAWS,
+        starterCompleted: false,
+        starterShowOnboarding: true,
+      });
       return 'ok';
     },
   };
+});
+
+// Subscribe to user store to sync starter squad state from profile
+useUserStore.subscribe((state) => {
+  const profile = state.profile;
+  if (profile) {
+    try {
+      useStarterSquadStore.getState().syncFromProfile(profile);
+    } catch {
+      // Catch any initial store race conditions
+    }
+  }
 });
 
 export { TOTAL_STARTER_DRAWS };

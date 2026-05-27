@@ -32,6 +32,15 @@ export interface Database {
           collection_count: number
           squad_power: number
           last_active_at: string
+          claimed_invite_milestones: number[]
+          role: string
+          daily_streak: number
+          last_claimed_date: string | null
+          missions: Json
+          starter_claimed: boolean
+          starter_draws_remaining: number
+          starter_completed: boolean
+          starter_show_onboarding: boolean
         }
         Insert: {
           id: string
@@ -55,6 +64,15 @@ export interface Database {
           collection_count?: number
           squad_power?: number
           last_active_at?: string
+          claimed_invite_milestones?: number[]
+          role?: string
+          daily_streak?: number
+          last_claimed_date?: string | null
+          missions?: Json
+          starter_claimed?: boolean
+          starter_draws_remaining?: number
+          starter_completed?: boolean
+          starter_show_onboarding?: boolean
         }
         Update: {
           id?: string
@@ -78,6 +96,15 @@ export interface Database {
           collection_count?: number
           squad_power?: number
           last_active_at?: string
+          claimed_invite_milestones?: number[]
+          role?: string
+          daily_streak?: number
+          last_claimed_date?: string | null
+          missions?: Json
+          starter_claimed?: boolean
+          starter_draws_remaining?: number
+          starter_completed?: boolean
+          starter_show_onboarding?: boolean
         }
         Relationships: [
           {
@@ -85,6 +112,13 @@ export interface Database {
             columns: ["referred_by_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_favorite_card_id_fkey"
+            columns: ["favorite_card_id"]
+            isOneToOne: false
+            referencedRelation: "cards"
             referencedColumns: ["id"]
           }
         ]
@@ -96,16 +130,25 @@ export interface Database {
           name: string
           rarity: Database['public']['Enums']['rarity_type']
           power: number
+          overall: number
           position: Database['public']['Enums']['position_type']
           image_path: string
+          image_url: string | null
           sound_path: string
+          audio_url: string | null
           collection: string
           limited: boolean
           release_type: Database['public']['Enums']['release_type']
+          details: string | null
           created_at: string
           updated_at: string
           attackingPower: number
           defendingPower: number
+          is_active: boolean
+          available_in_standard_pool: boolean
+          available_in_starter_pool: boolean
+          hidden_from_recruit: boolean
+          event_only: boolean
         }
         Insert: {
           id?: string
@@ -113,16 +156,25 @@ export interface Database {
           name: string
           rarity: Database['public']['Enums']['rarity_type']
           power: number
+          overall?: number
           position: Database['public']['Enums']['position_type']
           image_path: string
+          image_url?: string | null
           sound_path: string
+          audio_url?: string | null
           collection: string
           limited?: boolean
           release_type?: Database['public']['Enums']['release_type']
+          details?: string | null
           created_at?: string
           updated_at?: string
           attackingPower?: number
           defendingPower?: number
+          is_active?: boolean
+          available_in_standard_pool?: boolean
+          available_in_starter_pool?: boolean
+          hidden_from_recruit?: boolean
+          event_only?: boolean
         }
         Update: {
           id?: string
@@ -130,16 +182,25 @@ export interface Database {
           name?: string
           rarity?: Database['public']['Enums']['rarity_type']
           power?: number
+          overall?: number
           position?: Database['public']['Enums']['position_type']
           image_path?: string
+          image_url?: string | null
           sound_path?: string
+          audio_url?: string | null
           collection?: string
           limited?: boolean
           release_type?: Database['public']['Enums']['release_type']
+          details?: string | null
           created_at?: string
           updated_at?: string
           attackingPower?: number
           defendingPower?: number
+          is_active?: boolean
+          available_in_standard_pool?: boolean
+          available_in_starter_pool?: boolean
+          hidden_from_recruit?: boolean
+          event_only?: boolean
         }
         Relationships: []
       }
@@ -335,6 +396,9 @@ export interface Database {
           verified: boolean
           reward_claimed: boolean
           created_at: string
+          invited_ip: string | null
+          inviter_ip: string | null
+          anti_abuse_metadata: Json
         }
         Insert: {
           id?: string
@@ -343,6 +407,9 @@ export interface Database {
           verified?: boolean
           reward_claimed?: boolean
           created_at?: string
+          invited_ip?: string | null
+          inviter_ip?: string | null
+          anti_abuse_metadata?: Json
         }
         Update: {
           id?: string
@@ -351,6 +418,9 @@ export interface Database {
           verified?: boolean
           reward_claimed?: boolean
           created_at?: string
+          invited_ip?: string | null
+          inviter_ip?: string | null
+          anti_abuse_metadata?: Json
         }
         Relationships: [
           {
@@ -365,6 +435,121 @@ export interface Database {
             columns: ["invited_id"]
             isOneToOne: true
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      battle_records: {
+        Row: {
+          id: string
+          attacker_id: string
+          defender_id: string
+          attacker_username: string
+          defender_username: string
+          attacker_snapshot: Json
+          defender_snapshot: Json
+          attacker_score: number
+          defender_score: number
+          status: string
+          result: string
+          slots: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          attacker_id: string
+          defender_id: string
+          attacker_username: string
+          defender_username: string
+          attacker_snapshot: Json
+          defender_snapshot: Json
+          attacker_score?: number
+          defender_score?: number
+          status?: string
+          result: string
+          slots: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          attacker_id?: string
+          defender_id?: string
+          attacker_username?: string
+          defender_username?: string
+          attacker_snapshot?: Json
+          defender_snapshot?: Json
+          attacker_score?: number
+          defender_score?: number
+          status?: string
+          result?: string
+          slots?: Json
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "battle_records_attacker_id_fkey"
+            columns: ["attacker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "battle_records_defender_id_fkey"
+            columns: ["defender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      battle_shields: {
+        Row: {
+          user_id: string
+          expires_at: string
+        }
+        Insert: {
+          user_id: string
+          expires_at: string
+        }
+        Update: {
+          user_id?: string
+          expires_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "battle_shields_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      battle_logs: {
+        Row: {
+          id: string
+          battle_id: string
+          message: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          battle_id: string
+          message: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          battle_id?: string
+          message?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "battle_logs_battle_id_fkey"
+            columns: ["battle_id"]
+            isOneToOne: false
+            referencedRelation: "battle_records"
             referencedColumns: ["id"]
           }
         ]

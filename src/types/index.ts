@@ -70,6 +70,19 @@ export interface Squad {
   updated_at: string;
 }
 
+export interface Mission {
+  id: string;
+  title: string;
+  description: string;
+  target: number;
+  current: number;
+  completed: boolean;
+  claimed: boolean;
+  rewardType: 'credits' | 'tickets';
+  rewardAmount: number;
+  navTarget?: string;
+}
+
 export interface UserProfile {
   id: string;
   username: string;
@@ -95,6 +108,15 @@ export interface UserProfile {
   collectionCount: number;
   squadPower: number;
   lastActiveAt: string;
+
+  // Sync progression columns
+  dailyStreak: number;
+  lastClaimedDate: string | null;
+  missions: Mission[];
+  starterClaimed: boolean;
+  starterDrawsRemaining: number;
+  starterCompleted: boolean;
+  starterShowOnboarding: boolean;
 }
 
 export interface Referral {
@@ -104,6 +126,14 @@ export interface Referral {
   verified: boolean;
   reward_claimed: boolean;
   created_at: string;
+}
+
+export interface ReferralWithInvited extends Referral {
+  invited: {
+    id: string;
+    username: string;
+    draw_credits: number;
+  };
 }
 
 export interface BattleEvent {

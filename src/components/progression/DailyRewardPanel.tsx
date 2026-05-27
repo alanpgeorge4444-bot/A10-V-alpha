@@ -6,6 +6,7 @@ import type { DailyReward } from '@/stores/useProgressionStore';
 import { Coins, Ticket, Sparkles, Check, Clock, Gift } from 'lucide-react';
 import { BallCard } from '@/components/ball/BallCard';
 import { audioManager } from '@/utils/audioManager';
+import { getResolvedCardAudio } from '@/services/cards/cardSchemaService';
 import type { UserCard, Card } from '@/types';
 
 export const DailyRewardPanel: React.FC = () => {
@@ -29,6 +30,9 @@ export const DailyRewardPanel: React.FC = () => {
   const handleClaim = async () => {
     if (!status.canClaim || isClaiming) return;
     setIsClaiming(true);
+
+    // Unlock audio context for later reveal
+    audioManager.unlock();
 
     try {
       const result = await claimDailyReward(profile.id, addCredits, addTickets);
@@ -55,16 +59,18 @@ export const DailyRewardPanel: React.FC = () => {
           setRewardDrawnCard(drawnCard);
           // Play card sound preview
           const cardObj = (drawnCard.card || drawnCard) as Card;
-          const resolvedAudio = cardObj.audio_url ?? cardObj.audio ?? cardObj.sound_path ?? '';
+          const resolvedAudio = getResolvedCardAudio(cardObj);
           if (resolvedAudio) {
+            audioManager.preloadAndUnlock(resolvedAudio);
             audioManager.play(resolvedAudio).catch(() => {});
           }
         }
       }
 
       showToast(`Day ${reward.day} daily reward claimed!`, 'success');
-    } catch (e: any) {
-      showToast(e.message || 'Failed to claim daily reward.', 'error');
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Failed to claim daily reward.';
+      showToast(errMsg, 'error');
     } finally {
       setIsClaiming(false);
     }

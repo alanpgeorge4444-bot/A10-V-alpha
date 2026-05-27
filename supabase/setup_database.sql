@@ -34,12 +34,16 @@ CREATE TABLE IF NOT EXISTS public.cards (
   name TEXT NOT NULL,
   rarity public.rarity_type NOT NULL,
   power INTEGER NOT NULL CHECK (power >= 0 AND power <= 150),
+  overall INTEGER DEFAULT 0 NOT NULL,
   position public.position_type NOT NULL,
   image_path TEXT NOT NULL,
+  image_url TEXT DEFAULT NULL,
   sound_path TEXT NOT NULL,
+  audio_url TEXT DEFAULT NULL,
   collection TEXT NOT NULL,
   limited BOOLEAN DEFAULT FALSE NOT NULL,
   release_type public.release_type DEFAULT 'standard'::public.release_type NOT NULL,
+  details TEXT DEFAULT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
   "attackingPower" INTEGER DEFAULT 0 NOT NULL CHECK ("attackingPower" >= 0 AND "attackingPower" <= 150),
@@ -84,7 +88,16 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   -- Referral & Milestone Columns
   claimed_invite_milestones INTEGER[] DEFAULT '{}'::INTEGER[] NOT NULL,
   reward_tickets INTEGER DEFAULT 0 NOT NULL,
-  role TEXT DEFAULT 'player' NOT NULL
+  role TEXT DEFAULT 'player' NOT NULL,
+
+  -- Sync progression columns
+  daily_streak INTEGER DEFAULT 0 NOT NULL,
+  last_claimed_date TEXT DEFAULT NULL,
+  missions JSONB DEFAULT '[]'::jsonb NOT NULL,
+  starter_claimed BOOLEAN DEFAULT FALSE NOT NULL,
+  starter_draws_remaining INTEGER DEFAULT 15 NOT NULL,
+  starter_completed BOOLEAN DEFAULT FALSE NOT NULL,
+  starter_show_onboarding BOOLEAN DEFAULT FALSE NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_profiles_username ON public.profiles(username);
@@ -203,6 +216,9 @@ ALTER TABLE public.battle_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Profiles are publicly readable" ON public.profiles;
 DROP POLICY IF EXISTS "Managers can update their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Allow public read access to cards" ON public.cards;
+DROP POLICY IF EXISTS "Allow admin insert access to cards" ON public.cards;
+DROP POLICY IF EXISTS "Allow admin update access to cards" ON public.cards;
+DROP POLICY IF EXISTS "Allow admin delete access to cards" ON public.cards;
 DROP POLICY IF EXISTS "Allow users to read their own user cards" ON public.user_cards;
 DROP POLICY IF EXISTS "Allow users to insert their own user cards" ON public.user_cards;
 DROP POLICY IF EXISTS "Allow users to update their own user cards" ON public.user_cards;
@@ -227,6 +243,39 @@ CREATE POLICY "Managers can update their own profile" ON public.profiles
 
 CREATE POLICY "Allow public read access to cards" ON public.cards
   FOR SELECT TO public USING (true);
+
+CREATE POLICY "Allow admin insert access to cards" ON public.cards
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+CREATE POLICY "Allow admin update access to cards" ON public.cards
+  FOR UPDATE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+CREATE POLICY "Allow admin delete access to cards" ON public.cards
+  FOR DELETE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
 
 CREATE POLICY "Allow users to read their own user cards" ON public.user_cards
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
@@ -663,24 +712,26 @@ BEGIN
     v_selected_rarity := 'black'::public.rarity_type;
   END IF;
 
-  -- Select a random card of the rolled rarity
+  -- Select a random ACTIVE card of the rolled rarity
   SELECT id INTO v_card_id 
   FROM public.cards 
   WHERE rarity = v_selected_rarity
+    AND is_active = TRUE
   ORDER BY random() 
   LIMIT 1;
 
-  -- Fallback if no card of that specific rarity is present in database
+  -- Fallback if no active card of that specific rarity is present in database
   IF v_card_id IS NULL THEN
     SELECT id INTO v_card_id 
     FROM public.cards 
     WHERE rarity IN ('bronze', 'silver', 'gold', 'black')
+      AND is_active = TRUE
     ORDER BY random() 
     LIMIT 1;
   END IF;
 
   IF v_card_id IS NULL THEN
-    RAISE EXCEPTION 'No eligible cards found in database for drawing.';
+    RAISE EXCEPTION 'No eligible active cards found in database for drawing.';
   END IF;
 
   -- Insert user_card instance (ownership registry)
@@ -706,116 +757,19 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 GRANT EXECUTE ON FUNCTION public.draw_card_pack(UUID, TEXT) TO authenticated;
 
 -- ==========================================
--- 12. Seed Starter Cards
+-- 12. Seed Starter Cards (Empty for Production)
 -- ==========================================
-INSERT INTO public.cards (id, slug, name, rarity, power, position, image_path, sound_path, collection, limited, release_type, "attackingPower", "defendingPower")
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000001',
-    'georgekutty_white',
-    'Georgekutty',
-    'white'::public.rarity_type,
-    50,
-    'cb'::public.position_type,
-    '/assets/cards/georgekutty.webp',
-    '',
-    'Standard Collection',
-    false,
-    'standard'::public.release_type,
-    47,
-    55
-  ),
-  (
-    '00000000-0000-0000-0000-000000000002',
-    'chaandhupottu_white',
-    'Chaandhupottu',
-    'white'::public.rarity_type,
-    38,
-    'cf'::public.position_type,
-    '/assets/cards/chaandhupottu.webp',
-    '',
-    'Standard Collection',
-    false,
-    'standard'::public.release_type,
-    43,
-    33
-  ),
-  (
-    '00000000-0000-0000-0000-000000000003',
-    'vasu_annan_gold',
-    'Vasu annan',
-    'gold'::public.rarity_type,
-    75,
-    'cmf'::public.position_type,
-    '/assets/cards/vasu_annan.webp',
-    '/assets/sounds/vasu_annan.mp3',
-    'Standard Collection',
-    false,
-    'standard'::public.release_type,
-    77,
-    73
-  ),
-  (
-    '00000000-0000-0000-0000-000000000004',
-    'rajamanikyam_black',
-    'Rajamanikyam',
-    'black'::public.rarity_type,
-    85,
-    'cmf'::public.position_type,
-    '/assets/cards/rajamanikyam.webp',
-    '/assets/sounds/rajamanikyam.mp3',
-    'Superstars',
-    false,
-    'standard'::public.release_type,
-    86,
-    83
-  ),
-  (
-    '00000000-0000-0000-0000-000000000005',
-    'aadu_thoma_legend',
-    'Aadu thoma',
-    'legend'::public.rarity_type,
-    89,
-    'cmf'::public.position_type,
-    '/assets/cards/aadu_thoma.webp',
-    '',
-    'Superstars',
-    true,
-    'limited'::public.release_type,
-    91,
-    87
-  ),
-  (
-    '00000000-0000-0000-0000-000000000006',
-    'bilal_legend',
-    'Bilal',
-    'legend'::public.rarity_type,
-    89,
-    'cmf'::public.position_type,
-    '/assets/cards/bilal.webp',
-    '',
-    'Superstars',
-    true,
-    'limited'::public.release_type,
-    90,
-    88
-  )
-ON CONFLICT (slug) DO UPDATE
-SET
-  name = EXCLUDED.name,
-  rarity = EXCLUDED.rarity,
-  power = EXCLUDED.power,
-  position = EXCLUDED.position,
-  image_path = EXCLUDED.image_path,
-  sound_path = EXCLUDED.sound_path,
-  collection = EXCLUDED.collection,
-  limited = EXCLUDED.limited,
-  release_type = EXCLUDED.release_type,
-  "attackingPower" = EXCLUDED."attackingPower",
-  "defendingPower" = EXCLUDED."defendingPower",
-  is_active = EXCLUDED.is_active,
-  available_in_standard_pool = EXCLUDED.available_in_standard_pool,
-  available_in_starter_pool = EXCLUDED.available_in_starter_pool,
-  hidden_from_recruit = EXCLUDED.hidden_from_recruit,
-  event_only = EXCLUDED.event_only,
-  updated_at = NOW();
+
+
+-- ==========================================
+-- 13. Initialize Storage Buckets
+-- ==========================================
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('card-assets', 'card-assets', true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('sound-assets', 'sound-assets', true)
+ON CONFLICT (id) DO NOTHING;
+
+

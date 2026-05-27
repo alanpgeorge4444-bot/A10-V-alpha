@@ -2,27 +2,8 @@ import { create } from 'zustand';
 import { useUserStore } from './useUserStore';
 import { useUiStore } from './useUiStore';
 import { cardsService } from '@/services/cards/cardsService';
-import { profileService } from '@/services/profile/profileService';
-import type { UserCard } from '@/types';
+import type { UserCard, UserProfile, Mission } from '@/types';
 import { useStarterSquadStore, TOTAL_STARTER_DRAWS } from './useStarterSquadStore';
-
-export interface Mission {
-  id: string;
-  title: string;
-  description: string;
-  target: number;
-  current: number;
-  completed: boolean;
-  claimed: boolean;
-  rewardType: 'credits' | 'tickets';
-  rewardAmount: number;
-  /**
-   * Optional: if set, the mission renders a navigation CTA instead of a reward claim button.
-   * The panel will show a "Go" button that navigates to this route.
-   * Used by the starter_recruitment mission (onboarding entry point, not a reward mission).
-   */
-  navTarget?: string;
-}
 
 export interface DailyReward {
   day: number;
@@ -107,7 +88,8 @@ interface ProgressionState {
   streakCount: number;
   lastClaimedDate: string | null;
   missions: Mission[];
-  saveToLocalStorage: () => void;
+  syncFromProfile: (profile: UserProfile | null) => void;
+  resetProgression: () => void;
   checkDailyStatus: () => { canClaim: boolean; nextDayToClaim: number; isMissed: boolean };
   claimDailyReward: (
     userId: string,
@@ -131,73 +113,48 @@ interface ProgressionState {
 }
 
 export const useProgressionStore = create<ProgressionState>((set, get) => {
-  const loadInitialState = () => {
-    const stored = localStorage.getItem('a10_progression_state');
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        const storedMissions: Mission[] = parsed.missions ?? [];
-        
-        // Merge DEFAULT_MISSIONS with stored missions based on unique id
-        const mergedMissions = DEFAULT_MISSIONS.map((defaultMission) => {
-          const storedMission = storedMissions.find((m) => m.id === defaultMission.id);
-          if (storedMission) {
-            return {
-              ...defaultMission,
-              ...storedMission,
-            };
-          }
-          return defaultMission;
-        });
-
-        // DEV-only logging for hydration diagnostics
-        const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
-                      (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
-        if (isDev) {
-          const storedIds = storedMissions.map((m) => m.id);
-          const injectedIds = DEFAULT_MISSIONS
-            .filter((m) => !storedIds.includes(m.id))
-            .map((m) => m.id);
-
-          console.log('[ProgressionStore] Hydrating progression missions');
-          console.log(`[ProgressionStore] Stored missions count: ${storedMissions.length}`);
-          console.log(`[ProgressionStore] Merged missions count: ${mergedMissions.length}`);
-          if (injectedIds.length > 0) {
-            console.log(`[ProgressionStore] Injected new mission ids:`, injectedIds);
-          }
-        }
-
-        return {
-          streakCount: parsed.streakCount ?? 0,
-          lastClaimedDate: parsed.lastClaimedDate ?? null,
-          missions: mergedMissions,
-        };
-      } catch (e) {
-        // Fallback on parse failure
-      }
-    }
-    return {
-      streakCount: 0,
-      lastClaimedDate: null,
-      missions: DEFAULT_MISSIONS,
-    };
-  };
-
-  const initialState = loadInitialState();
-
   return {
-    ...initialState,
+    streakCount: 0,
+    lastClaimedDate: null,
+    missions: DEFAULT_MISSIONS,
 
-    saveToLocalStorage: () => {
-      const state = get();
-      localStorage.setItem(
-        'a10_progression_state',
-        JSON.stringify({
-          streakCount: state.streakCount,
-          lastClaimedDate: state.lastClaimedDate,
-          missions: state.missions,
-        })
-      );
+    syncFromProfile: (profile) => {
+      if (!profile) return;
+      const current = get();
+      const nextStreak = profile.dailyStreak ?? 0;
+      const nextLastClaimed = profile.lastClaimedDate ?? null;
+
+      const profileMissions = profile.missions ?? [];
+      const mergedMissions = DEFAULT_MISSIONS.map((defaultMission) => {
+        const profileMission = profileMissions.find((m) => m.id === defaultMission.id);
+        if (profileMission) {
+          return {
+            ...defaultMission,
+            ...profileMission,
+          };
+        }
+        return defaultMission;
+      });
+
+      if (
+        current.streakCount !== nextStreak ||
+        current.lastClaimedDate !== nextLastClaimed ||
+        JSON.stringify(current.missions) !== JSON.stringify(mergedMissions)
+      ) {
+        set({
+          streakCount: nextStreak,
+          lastClaimedDate: nextLastClaimed,
+          missions: mergedMissions,
+        });
+      }
+    },
+
+    resetProgression: () => {
+      set({
+        streakCount: 0,
+        lastClaimedDate: null,
+        missions: DEFAULT_MISSIONS,
+      });
     },
 
     checkDailyStatus: () => {
@@ -251,19 +208,18 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
       const reward = DAILY_REWARDS_CONFIG.find((r) => r.day === nextStreak)!;
       let drawnCard: UserCard | null = null;
 
+      const profileUpdates: Partial<UserProfile> = {
+        dailyStreak: nextStreak,
+        lastClaimedDate: todayStr,
+      };
+
       // Apply the reward
       if (reward.rewardType === 'credits') {
         addCredits(reward.rewardAmount);
-        if (localStorage.getItem('a10-mock-session') !== 'true' && userId !== '00000000-0000-0000-0000-000000000000') {
-          const currentCredits = useUserStore.getState().profile?.drawCredits ?? 0;
-          await profileService.updateProfile(userId, { drawCredits: currentCredits + reward.rewardAmount });
-        }
+        profileUpdates.drawCredits = (useUserStore.getState().profile?.drawCredits ?? 0) + reward.rewardAmount;
       } else if (reward.rewardType === 'tickets') {
         addTickets(reward.rewardAmount);
-        if (localStorage.getItem('a10-mock-session') !== 'true' && userId !== '00000000-0000-0000-0000-000000000000') {
-          const currentTickets = useUserStore.getState().profile?.rewardTickets ?? 0;
-          await profileService.updateProfile(userId, { rewardTickets: currentTickets + reward.rewardAmount });
-        }
+        profileUpdates.rewardTickets = (useUserStore.getState().profile?.rewardTickets ?? 0) + reward.rewardAmount;
       } else if (reward.rewardType === 'gold_card') {
         const response = await cardsService.addCardOfRarity(userId, 'gold');
         if (response.error || !response.data) {
@@ -272,12 +228,8 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
         drawnCard = response.data;
       }
 
-      // Save states
-      set({
-        streakCount: nextStreak,
-        lastClaimedDate: todayStr,
-      });
-      get().saveToLocalStorage();
+      // Save updates to Supabase/Zustand profile
+      await useUserStore.getState().updateProfile(profileUpdates);
 
       // Award XP for claiming daily reward
       useUserStore.getState().addXp(10);
@@ -287,7 +239,7 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
 
     incrementMissionProgress: (missionId, amount = 1) => {
       set((state) => {
-        let completedMissions: string[] = [];
+        const completedMissions: string[] = [];
         const updatedMissions = state.missions.map((m) => {
           if (m.id !== missionId || m.completed) return m;
 
@@ -308,7 +260,11 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
         const hasChanged = JSON.stringify(state.missions) !== JSON.stringify(updatedMissions);
         if (hasChanged) {
           setTimeout(() => {
-            get().saveToLocalStorage();
+            // Save updates to Supabase/Zustand profile
+            useUserStore.getState().updateProfile({
+              missions: updatedMissions,
+            });
+
             // Show reward notification for completed missions
             completedMissions.forEach((title) => {
               useUiStore.getState().showNotification('info', 'Mission Completed!', {
@@ -347,7 +303,7 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
         );
 
         // DEV-only logging for synchronization diagnostics
-        const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
+        const isDev = (typeof (globalThis as unknown as { process?: { env?: { NODE_ENV?: string } } }).process !== 'undefined' && (globalThis as unknown as { process?: { env?: { NODE_ENV?: string } } }).process.env?.NODE_ENV === 'development') || 
                       (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
         if (isDev) {
           console.log('[ProgressionStore] Starter mission sync triggered', {
@@ -358,7 +314,12 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
           });
         }
 
-        setTimeout(() => get().saveToLocalStorage(), 0);
+        setTimeout(() => {
+          useUserStore.getState().updateProfile({
+            missions: updatedMissions,
+          });
+        }, 0);
+
         return { missions: updatedMissions };
       });
     },
@@ -370,26 +331,25 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
         throw new Error('Mission reward is not claimable.');
       }
 
+      const updatedMissions = state.missions.map((m) => (m.id === missionId ? { ...m, claimed: true } : m));
+      const profileUpdates: Partial<UserProfile> = {
+        missions: updatedMissions,
+      };
+
       // Apply reward
       if (mission.rewardType === 'credits') {
         addCredits(mission.rewardAmount);
-        if (localStorage.getItem('a10-mock-session') !== 'true' && userId !== '00000000-0000-0000-0000-000000000000') {
-          const currentCredits = useUserStore.getState().profile?.drawCredits ?? 0;
-          await profileService.updateProfile(userId, { drawCredits: currentCredits + mission.rewardAmount });
-        }
+        profileUpdates.drawCredits = (useUserStore.getState().profile?.drawCredits ?? 0) + mission.rewardAmount;
       } else if (mission.rewardType === 'tickets') {
         addTickets(mission.rewardAmount);
-        if (localStorage.getItem('a10-mock-session') !== 'true' && userId !== '00000000-0000-0000-0000-000000000000') {
-          const currentTickets = useUserStore.getState().profile?.rewardTickets ?? 0;
-          await profileService.updateProfile(userId, { rewardTickets: currentTickets + mission.rewardAmount });
-        }
+        profileUpdates.rewardTickets = (useUserStore.getState().profile?.rewardTickets ?? 0) + mission.rewardAmount;
       }
 
-      // Set claimed
-      set((state) => ({
-        missions: state.missions.map((m) => (m.id === missionId ? { ...m, claimed: true } : m)),
-      }));
-      get().saveToLocalStorage();
+      // Update state
+      set({ missions: updatedMissions });
+
+      // Save updates to Supabase/Zustand profile
+      await useUserStore.getState().updateProfile(profileUpdates);
 
       // Award XP for claiming mission reward
       useUserStore.getState().addXp(25);
@@ -411,9 +371,23 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
       set({
         missions: DEFAULT_MISSIONS,
       });
-      get().saveToLocalStorage();
+      useUserStore.getState().updateProfile({
+        missions: DEFAULT_MISSIONS,
+      });
     },
   };
+});
+
+// Subscribe to user store to sync progression from profile
+useUserStore.subscribe((state) => {
+  const profile = state.profile;
+  if (profile) {
+    try {
+      useProgressionStore.getState().syncFromProfile(profile);
+    } catch {
+      // Catch any initial store race conditions
+    }
+  }
 });
 
 // Hydration-safe reactive synchronization between stores.
@@ -423,8 +397,8 @@ const initSync = () => {
     const starterState = useStarterSquadStore.getState();
     const drawsUsed = starterState.completed ? TOTAL_STARTER_DRAWS : TOTAL_STARTER_DRAWS - starterState.drawsRemaining;
     useProgressionStore.getState().syncStarterRecruitmentMission(drawsUsed, TOTAL_STARTER_DRAWS);
-  } catch (e) {
-    // Catch any initial store initialization race conditions
+  } catch {
+    // Catch any initial store race conditions
   }
 };
 

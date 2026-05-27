@@ -1,10 +1,11 @@
 import React from 'react';
-import type { UserProfile } from '@/types';
+import type { UserProfile, ReferralWithInvited } from '@/types';
 import { useUiStore } from '@/stores/useUiStore';
 import { useReferrals, useClaimInviteMilestone } from '@/hooks/useReferrals';
 import { getMockReferralList } from '@/services/referrals/referralsService';
 import { Copy, Share2, Lock, Gift, Sparkles, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { audioManager } from '@/utils/audioManager';
 
 interface InviteProgressPanelProps {
   profile: UserProfile;
@@ -25,7 +26,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
   const verifiedCount = invites.filter((r) => r.verified === true).length;
   const pendingCount = invites.filter((r) => r.verified === false).length;
 
-  const claimedList = profile.claimedInviteMilestones ?? [];
+  const claimedList = profile.claimedInviteMilestones;
 
   // Generate the next 3 unclaimed milestones dynamically (Live Progression Ladder)
   const visibleMilestones = React.useMemo(() => {
@@ -36,10 +37,11 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
     ];
     
     const unclaimed: typeof baseMilestones = [];
+    const claimed = claimedList ?? [];
     
     // Add base milestones if not claimed
     for (const m of baseMilestones) {
-      if (!claimedList.includes(m.target)) {
+      if (!claimed.includes(m.target)) {
         unclaimed.push(m);
       }
     }
@@ -47,7 +49,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
     // Add repeatable milestones (>= 10, step 5) until we have at least 3
     let currentTarget = 10;
     while (unclaimed.length < 3) {
-      if (!claimedList.includes(currentTarget)) {
+      if (!claimed.includes(currentTarget)) {
         unclaimed.push({
           target: currentTarget,
           label: `${currentTarget} Verified Invites`,
@@ -86,7 +88,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
       try {
         await navigator.share(shareData);
         showToast('Invite link shared!', 'success');
-      } catch (e) {
+      } catch {
         handleCopyCode();
       }
     } else {
@@ -96,6 +98,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
 
   const handleClaimReward = async (target: number) => {
     if (claimMilestoneMutation.isPending) return;
+    audioManager.unlock();
     await claimMilestoneMutation.mutateAsync({ milestone: target });
   };
 
@@ -129,7 +132,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
     if (!isDev) return;
     if (!isMock) return;
     const list = getMockReferralList();
-    const pendingItem = list.find((r: any) => r.verified === false);
+    const pendingItem = list.find((r: ReferralWithInvited) => r.verified === false);
     if (pendingItem) {
       pendingItem.verified = true;
       localStorage.setItem('a10_mock_referrals', JSON.stringify(list));

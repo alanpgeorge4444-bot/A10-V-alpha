@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { safeServiceCall } from '@/utils/errorHandling';
 import type { ApiResponse } from '@/utils/errorHandling';
 import type { UserProfile } from '@/types';
+import type { Database } from '@/types/database';
 
 // Mock IDs matching authService.ts
 const MOCK_USER_ID = '00000000-0000-0000-0000-000000000000';
@@ -24,7 +25,7 @@ export const getMockProfile = (): UserProfile => {
         localStorage.setItem('a10_mock_profile', JSON.stringify(parsed));
       }
       return parsed;
-    } catch (e) {
+    } catch {
       // Fallback on parse failure
     }
   }
@@ -52,6 +53,14 @@ export const getMockProfile = (): UserProfile => {
     collectionCount: 0,
     squadPower: 0,
     lastActiveAt: new Date().toISOString(),
+
+    dailyStreak: 0,
+    lastClaimedDate: null,
+    missions: [],
+    starterClaimed: false,
+    starterDrawsRemaining: 15,
+    starterCompleted: false,
+    starterShowOnboarding: false,
   };
   localStorage.setItem('a10_mock_profile', JSON.stringify(defaultMock));
   return defaultMock;
@@ -67,7 +76,7 @@ export const saveMockProfile = (profile: UserProfile): void => {
 /**
  * Maps a database profiles row onto the UserProfile TS interface.
  */
-export const mapProfileRow = (row: any): UserProfile => {
+export const mapProfileRow = (row: Database['public']['Tables']['profiles']['Row']): UserProfile => {
   if (import.meta.env.DEV) {
     if (row.draw_credits === 0) {
       console.log('[DEV-DIAGNOSTIC] Detected valid zero balance');
@@ -103,6 +112,14 @@ export const mapProfileRow = (row: any): UserProfile => {
     collectionCount: row.collection_count ?? 0,
     squadPower: row.squad_power ?? 0,
     lastActiveAt: row.last_active_at || row.created_at,
+
+    dailyStreak: row.daily_streak ?? 0,
+    lastClaimedDate: row.last_claimed_date ?? null,
+    missions: row.missions ?? [],
+    starterClaimed: row.starter_claimed ?? false,
+    starterDrawsRemaining: row.starter_draws_remaining ?? 15,
+    starterCompleted: row.starter_completed ?? false,
+    starterShowOnboarding: row.starter_show_onboarding ?? false,
   };
 };
 
@@ -145,7 +162,7 @@ export const profileService = {
       }
 
       // Convert camelCase properties back to snake_case for Supabase
-      const dbUpdates: any = {
+      const dbUpdates: Database['public']['Tables']['profiles']['Update'] = {
         updated_at: new Date().toISOString()
       };
       if (updates.username !== undefined) dbUpdates.username = updates.username;
@@ -163,6 +180,14 @@ export const profileService = {
       if (updates.collectionCount !== undefined) dbUpdates.collection_count = updates.collectionCount;
       if (updates.squadPower !== undefined) dbUpdates.squad_power = updates.squadPower;
       if (updates.lastActiveAt !== undefined) dbUpdates.last_active_at = updates.lastActiveAt;
+
+      if (updates.dailyStreak !== undefined) dbUpdates.daily_streak = updates.dailyStreak;
+      if (updates.lastClaimedDate !== undefined) dbUpdates.last_claimed_date = updates.lastClaimedDate;
+      if (updates.missions !== undefined) dbUpdates.missions = updates.missions;
+      if (updates.starterClaimed !== undefined) dbUpdates.starter_claimed = updates.starterClaimed;
+      if (updates.starterDrawsRemaining !== undefined) dbUpdates.starter_draws_remaining = updates.starterDrawsRemaining;
+      if (updates.starterCompleted !== undefined) dbUpdates.starter_completed = updates.starterCompleted;
+      if (updates.starterShowOnboarding !== undefined) dbUpdates.starter_show_onboarding = updates.starterShowOnboarding;
 
       const { data, error } = await supabase
         .from('profiles')

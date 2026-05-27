@@ -5,6 +5,8 @@ import { useUserStore } from '@/stores/useUserStore';
 import { useUiStore } from '@/stores/useUiStore';
 import { useProgressionStore } from '@/stores/useProgressionStore';
 import { cardsService } from '@/services/cards/cardsService';
+import { getResolvedCardAudio } from '@/services/cards/cardSchemaService';
+import { audioManager } from '@/utils/audioManager';
 import { Users, Gift, CheckCircle, Sparkles } from 'lucide-react';
 
 /**
@@ -65,6 +67,9 @@ export const StarterSquadBanner: React.FC = () => {
   const handleStarterDraw = async () => {
     if (isDrawAnimationPlaying || !profile || !claimed || drawsRemaining <= 0) return;
 
+    // Unlock audio context for later reveal
+    audioManager.unlock();
+
     setDrawAnimationPlaying(true);
     setNotificationsSuppressed(true);
 
@@ -82,8 +87,14 @@ export const StarterSquadBanner: React.FC = () => {
       // Normalize: extract the Card from the UserCard wrapper (same pattern as draw/index.tsx)
       const card: import('@/types').Card = (userCard.card ?? userCard) as import('@/types').Card;
 
+      // Preload and unlock audio immediately when API returns (within user gesture window)
+      const resolvedAudio = getResolvedCardAudio(card);
+      if (resolvedAudio) {
+        audioManager.preloadAndUnlock(resolvedAudio);
+      }
+
       // Invalidate collection cache
-      queryClient.invalidateQueries({ queryKey: ['user_cards', profile.id] });
+      queryClient.invalidateQueries({ queryKey: ['inventory', profile.id] });
 
       // Decrement starter draw counter (persisted)
       consumeStarterDraw();
@@ -115,12 +126,12 @@ export const StarterSquadBanner: React.FC = () => {
         // Stage 8B notification — suppressed during reveal
         showNotification('ball_obtained', card.name, {
           subtitle: 'Starter Ball recruited',
-          rarity: card.rarity as any,
+          rarity: card.rarity as import('@/types').CardRarity,
           duration: 3000,
         });
       }, STARTER_SUSPENSE_MS);
 
-    } catch (e: any) {
+    } catch {
       showToast('An unexpected error occurred during starter draw.', 'error');
       setDrawAnimationPlaying(false);
       setNotificationsSuppressed(false);

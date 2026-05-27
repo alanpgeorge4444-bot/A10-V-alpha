@@ -30,7 +30,7 @@ const getMockSquad = (): Squad => {
   if (stored) {
     try {
       return JSON.parse(stored);
-    } catch (e) {
+    } catch {
       // Ignore
     }
   }
@@ -56,16 +56,80 @@ export const squadsService = {
         return getMockSquad();
       }
       try {
-        const { data, error } = await supabase
+        const { data: fetchedData, error } = await supabase
           .from('squads')
           .select('*')
           .eq('user_id', userId)
           .maybeSingle();
         if (error) throw error;
-        return (data || getMockSquad()) as Squad | null;
+        
+        let data = fetchedData;
+        if (!data) {
+          const cleanSquad = {
+            user_id: userId,
+            formation: '4-3-3',
+            gk: null,
+            lb: null,
+            cb1: null,
+            cb2: null,
+            rb: null,
+            dmf: null,
+            cmf1: null,
+            cmf2: null,
+            lwf: null,
+            cf: null,
+            rwf: null,
+            total_power: 0
+          };
+          const insertRes = await supabase
+            .from('squads')
+            .insert(cleanSquad)
+            .select()
+            .single();
+          if (insertRes.error) {
+            console.error("Failed to insert squad:", insertRes.error);
+            return {
+              id: 'temp-squad-' + userId,
+              user_id: userId,
+              formation: '4-3-3',
+              gk: null,
+              lb: null,
+              cb1: null,
+              cb2: null,
+              rb: null,
+              dmf: null,
+              cmf1: null,
+              cmf2: null,
+              lwf: null,
+              cf: null,
+              rwf: null,
+              total_power: 0,
+              updated_at: new Date().toISOString()
+            } as Squad;
+          }
+          data = insertRes.data;
+        }
+        return data as Squad | null;
       } catch (err) {
-        console.warn('Database error in fetchSquad, falling back to mock squad:', err);
-        return getMockSquad();
+        console.warn('Database error in fetchSquad, falling back to clean squad representation:', err);
+        return {
+          id: 'temp-squad-' + userId,
+          user_id: userId,
+          formation: '4-3-3',
+          gk: null,
+          lb: null,
+          cb1: null,
+          cb2: null,
+          rb: null,
+          dmf: null,
+          cmf1: null,
+          cmf2: null,
+          lwf: null,
+          cf: null,
+          rwf: null,
+          total_power: 0,
+          updated_at: new Date().toISOString()
+        } as Squad;
       }
     });
   },
@@ -97,7 +161,7 @@ export const squadsService = {
   /**
    * Fetches line-up presets for future architectural support (mock presets for Stage 7D)
    */
-  fetchPresets: (_userId: string): Promise<ApiResponse<any[]>> => {
+  fetchPresets: (): Promise<ApiResponse<unknown[]>> => {
     return safeServiceCall(async () => {
       return [
         { id: 'preset-attack', name: 'Attack Squad', description: 'Aggressive 3-4-3 style preparation', slots: null, total_power: 0 },

@@ -4,7 +4,7 @@ import type { UserCard } from '@/types';
 
 export const useUserCards = (userId: string | undefined) => {
   return useQuery<UserCard[], Error>({
-    queryKey: ['user_cards', userId],
+    queryKey: ['inventory', userId],
     queryFn: async () => {
       if (!userId) return [];
       const response = await cardsService.fetchUserCards(userId);
@@ -29,7 +29,7 @@ export const useUpdateUserCard = () => {
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['user_cards', data.user_id] });
+      queryClient.invalidateQueries({ queryKey: ['inventory', data.user_id] });
       queryClient.invalidateQueries({ queryKey: ['squad', data.user_id] });
     },
   });

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award, Folder, Target, Users, Zap, Percent } from 'lucide-react';
 import { useReferrals } from '@/hooks/useReferrals';
+import { useCards } from '@/hooks/useCards';
 import type { UserProfile } from '@/types';
 
 interface ProfileStatsGridProps {
@@ -10,6 +11,7 @@ interface ProfileStatsGridProps {
 export const ProfileStatsGrid: React.FC<ProfileStatsGridProps> = ({ profile }) => {
   const { data: invites = [] } = useReferrals(profile.id);
   const verifiedCount = invites.filter((r) => r.verified === true).length;
+  const { data: cards = [] } = useCards();
 
   const winRate = React.useMemo(() => {
     const total = profile.wins + profile.losses;
@@ -17,11 +19,11 @@ export const ProfileStatsGrid: React.FC<ProfileStatsGridProps> = ({ profile }) =
     return Math.round((profile.wins / total) * 100);
   }, [profile.wins, profile.losses]);
 
-  // Assume catalog size is 12 characters/players for early progression tracking
+  // Dynamically calculate catalog size for progression tracking
   const catalogCompletionPercentage = React.useMemo(() => {
-    const totalCatalogCount = 12; // Static baseline catalog
+    const totalCatalogCount = cards.length || 1; // Fallback to 1 to avoid division by zero
     return Math.min(100, Math.round((profile.collectionCount / totalCatalogCount) * 100));
-  }, [profile.collectionCount]);
+  }, [profile.collectionCount, cards.length]);
 
   const stats = [
     {

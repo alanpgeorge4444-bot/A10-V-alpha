@@ -7,6 +7,7 @@ import { useUiStore } from '../../stores/useUiStore';
 import { useProgressionStore } from '../../stores/useProgressionStore';
 import { cardsService } from '@/services/cards/cardsService';
 import { audioManager } from '@/utils/audioManager';
+import { getResolvedCardAudio } from '@/services/cards/cardSchemaService';
 import type { Card } from '@/types';
 import { Sparkles, Coins, Gift, Zap, Calendar, ChevronRight, Ticket } from 'lucide-react';
 
@@ -35,6 +36,9 @@ const Draw: React.FC = () => {
       showToast('Insufficient credits! Earn more through referrals.', 'error');
       return;
     }
+
+    // Unlock audio context for later gacha reveal
+    audioManager.unlock();
 
     // 1. Prevent rapid clicks/double deduction
     // 2. Activate suppression mode — reveal is the reward feedback,
@@ -65,8 +69,14 @@ const Draw: React.FC = () => {
       const userCard = response.data;
       const card = userCard.card || userCard; // Normalize mock or real response
 
+      // Preload and unlock audio immediately when API returns (within user gesture window)
+      const resolvedAudio = getResolvedCardAudio(card);
+      if (resolvedAudio) {
+        audioManager.preloadAndUnlock(resolvedAudio);
+      }
+
       // 4. Invalidate TanStack user_cards query so collection page updates instantly
-      queryClient.invalidateQueries({ queryKey: ['user_cards', profile.id] });
+      queryClient.invalidateQueries({ queryKey: ['inventory', profile.id] });
 
       // Increment starter missions for recruitment
       useProgressionStore.getState().incrementMissionProgress('recruit_1', 1);
@@ -78,7 +88,7 @@ const Draw: React.FC = () => {
       // 5. Trigger cinematic suspense sequence (overlay managed at layout level)
       triggerRevealSequence(card);
 
-    } catch (e: any) {
+    } catch {
       showToast('An unexpected error occurred during draw.', 'error');
       setDrawAnimationPlaying(false);
       setNotificationsSuppressed(false);
@@ -113,16 +123,10 @@ const Draw: React.FC = () => {
       // Transition to full-art reveal state
       setDrawRevealData({ step: 'revealed', card });
 
-      // Play card voice line AFTER reveal completes
-      const resolvedAudio = card.audio_url ?? card.audio ?? card.sound_path ?? '';
-      if (resolvedAudio) {
-        audioManager.play(resolvedAudio).catch(() => {});
-      }
-
       // Stage 8B: ball_obtained reward notification (rarity-aware)
       showNotification('ball_obtained', card.name, {
         subtitle: `${card.rarity.charAt(0).toUpperCase() + card.rarity.slice(1)} Ball recruited`,
-        rarity: card.rarity as any,
+        rarity: card.rarity as import('@/types').CardRarity,
         duration: 4000,
       });
     }, suspenseDuration);

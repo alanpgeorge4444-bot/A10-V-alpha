@@ -101,7 +101,7 @@ export const useClaimInviteMilestone = () => {
         showToast(`Guaranteed Gold Card claimed!`, 'success');
         
         if (profile) {
-          queryClient.invalidateQueries({ queryKey: ['user_cards', profile.id] });
+          queryClient.invalidateQueries({ queryKey: ['inventory', profile.id] });
         }
 
         // Trigger reveal flow using LevelUpOverlay's full-art layout
