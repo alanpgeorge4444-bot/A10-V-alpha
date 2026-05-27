@@ -38,7 +38,7 @@ function createOpponentCard(
 
 // ─── Predefined Mock Matchmaking Opponents ──────────────────────────────────
 // Seeding 3 opponents with different OVR levels (65, 80, 92) to test search expansion.
-const MOCK_OPPONENTS_SNAPSHOTS: MatchmakingSnapshot[] = [
+export const MOCK_OPPONENTS_SNAPSHOTS: MatchmakingSnapshot[] = [
   {
     user_id: 'mock-opp-001',
     username: 'Raju_Tactician',
@@ -131,69 +131,22 @@ export const battleService = {
    */
   fetchOpponents: (currentUserId: string): Promise<ApiResponse<MatchmakingSnapshot[]>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || currentUserId === '00000000-0000-0000-0000-000000000000';
-      if (isMock) {
-        return MOCK_OPPONENTS_SNAPSHOTS;
-      }
+      try {
+        const { data, error } = await supabase.rpc('get_matchmaking_opponents', {
+          p_user_id: currentUserId,
+        });
 
-      // 1. Fetch profiles that are NOT the current user and have a squad
-      const { data: profiles, error: pError } = await supabase
-        .from('profiles')
-        .select('id, username, avatar_type, level, squad_power')
-        .neq('id', currentUserId)
-        .gt('squad_power', 0);
-
-      if (pError) throw pError;
-
-      const snapshots: MatchmakingSnapshot[] = [];
-
-      for (const p of (profiles || [])) {
-        // Fetch active squad for user
-        const { data: squadData, error: sError } = await supabase
-          .from('squads')
-          .select('*')
-          .eq('user_id', p.id)
-          .single();
-
-        if (sError || !squadData) continue;
-
-        // Fetch associated user cards
-        const { data: userCards, error: cError } = await supabase
-          .from('user_cards')
-          .select('*, card:cards(*)')
-          .eq('user_id', p.id);
-
-        if (cError || !userCards) continue;
-
-        // Construct lineup card definitions
-        const slots = ['gk', 'lb', 'cb1', 'cb2', 'rb', 'dmf', 'cmf1', 'cmf2', 'lwf', 'cf', 'rwf'];
-        const lineup: any = {};
-        for (const slot of slots) {
-          const userCardId = (squadData as any)[slot];
-          if (userCardId) {
-            const uc = userCards.find((c) => c.id === userCardId);
-            lineup[slot] = uc?.card || null;
-          } else {
-            lineup[slot] = null;
+        if (!error && data) {
+          const candidates = data as unknown as MatchmakingSnapshot[];
+          if (candidates.length > 0) {
+            return candidates;
           }
         }
-
-        snapshots.push({
-          user_id: p.id,
-          username: p.username,
-          avatar_type: p.avatar_type || 'avatar_1',
-          level: p.level || 1,
-          squad_power: p.squad_power || 0,
-          lineup: lineup as MatchmakingSnapshot['lineup'],
-        });
+      } catch (err) {
+        console.warn('[BattleService] get_matchmaking_opponents RPC failed:', err);
       }
 
-      // Fallback: If no other players exist in the database, supply mock CPU opponents
-      if (snapshots.length === 0) {
-        return MOCK_OPPONENTS_SNAPSHOTS;
-      }
-
-      return snapshots;
+      return [];
     });
   },
 
@@ -202,8 +155,7 @@ export const battleService = {
    */
   getShield: (userId: string): Promise<ApiResponse<BattleShield | null>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || 
-                     userId === '00000000-0000-0000-0000-000000000000' ||
+      const isMock = userId === '00000000-0000-0000-0000-000000000000' ||
                      userId.startsWith('mock-');
       if (isMock) {
         const shields = getMockShields();
@@ -243,8 +195,7 @@ export const battleService = {
       if (isDev) {
         console.log(`[DEV-DIAGNOSTIC] Shield expiration calculated`, { userId, expiresAt });
       }
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || 
-                     userId === '00000000-0000-0000-0000-000000000000' ||
+      const isMock = userId === '00000000-0000-0000-0000-000000000000' ||
                      userId.startsWith('mock-');
       if (isMock) {
         const shields = getMockShields();
@@ -269,8 +220,7 @@ export const battleService = {
    */
   saveBattleRecord: (record: BattleRecord): Promise<ApiResponse<BattleRecord>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || 
-                     record.attacker_id === '00000000-0000-0000-0000-000000000000' ||
+      const isMock = record.attacker_id === '00000000-0000-0000-0000-000000000000' ||
                      record.defender_id.startsWith('mock-');
       if (isMock) {
         saveMockBattleRecord(record);

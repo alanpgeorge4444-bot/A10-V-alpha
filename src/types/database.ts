@@ -559,6 +559,16 @@ export interface Database {
       [_ in never]: never
     }
     Functions: {
+      get_matchmaking_opponents: {
+        Args: {
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      create_pvp_battle: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       resolve_username_to_email: {
         Args: {
           p_username: string

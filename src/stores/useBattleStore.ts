@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { battleService } from '@/services/battle/battleService';
 import type { MatchmakingState, BattleRecord, MatchmakingSnapshot, BattleSlotResult, Card, UserCard, UserProfile } from '@/types';
 import { useUserStore } from './useUserStore';
+import { supabase } from '@/lib/supabase';
+import { useUiStore } from './useUiStore';
 
 // Replicating squad slot lists
 type PositionSlot = 'gk' | 'lb' | 'cb1' | 'cb2' | 'rb' | 'dmf' | 'cmf1' | 'cmf2' | 'lwf' | 'cf' | 'rwf';
@@ -132,12 +134,13 @@ export const useBattleStore = create<BattleState>((set, get) => {
     startMatchmaking: async (userId, username, avatarType, level, squad, userCards) => {
       set({ matchmakingState: 'searching', error: null, activeBattle: null });
 
+      console.log('Simulation Match clicked');
+      console.log('mock disabled = true');
+      console.log('current user id:', userId);
+      console.log('current user squad:', squad);
+
       const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
                     (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
-
-      if (isDev) {
-        console.log('[BattleStore] Matchmaking started');
-      }
 
       // 1. Calculate attacker overall OVR
       const attackerOvr = calcSquadOvr(squad, userCards);
@@ -167,90 +170,164 @@ export const useBattleStore = create<BattleState>((set, get) => {
       };
 
       try {
-        // 3. Fetch potential opponents
-        const oppsResponse = await battleService.fetchOpponents(userId);
-        if (oppsResponse.error || !oppsResponse.data) {
-          throw new Error(oppsResponse.error?.message || 'Failed to fetch opponents.');
+        // 3. Fetch raw Supabase squads first to check for any RLS/permission issues and get all candidates
+        let rawSupabaseSquads: any[] = [];
+        let queryErrorMsg: string | null = null;
+        try {
+          const { data, error } = await supabase.rpc('get_matchmaking_opponents', {
+            p_user_id: userId,
+          });
+          if (error) {
+            queryErrorMsg = `RLS/no permission: ${error.message}`;
+          } else {
+            rawSupabaseSquads = (data as any[]) || [];
+          }
+        } catch (err: any) {
+          queryErrorMsg = `RLS/no permission: ${err.message || err}`;
         }
 
-        const allOpponents = oppsResponse.data;
+        console.log('real opponents fetched:', rawSupabaseSquads);
+
+        const rejectedRealSquads: Array<{ username: string; user_id: string; reason: string }> = [];
+        const eligibleRealOpponents: MatchmakingSnapshot[] = [];
+
+        for (const opp of rawSupabaseSquads) {
+          if (opp.user_id === userId) {
+            rejectedRealSquads.push({ username: opp.username, user_id: opp.user_id, reason: 'same user' });
+            continue;
+          }
+          if (!opp.username || !opp.user_id) {
+            rejectedRealSquads.push({ username: opp.username || 'unknown', user_id: opp.user_id || 'unknown', reason: 'profile missing' });
+            continue;
+          }
+          if (opp.squad_power <= 0) {
+            rejectedRealSquads.push({ username: opp.username, user_id: opp.user_id, reason: 'total_power <= 0' });
+            continue;
+          }
+
+          // Check missing positions
+          const missingSlots: string[] = [];
+          for (const slot of SLOTS) {
+            if (!opp.lineup || !opp.lineup[slot]) {
+              missingSlots.push(slot);
+            }
+          }
+          if (missingSlots.length > 0) {
+            rejectedRealSquads.push({
+              username: opp.username,
+              user_id: opp.user_id,
+              reason: `missing positions: ${missingSlots.join(', ')}`
+            });
+            continue;
+          }
+
+          // Check active shield status (inactive squad check)
+          const shieldRes = await battleService.getShield(opp.user_id);
+          if (shieldRes.data !== null && shieldRes.data !== undefined) {
+            rejectedRealSquads.push({ username: opp.username, user_id: opp.user_id, reason: 'inactive squad (active defender shield)' });
+            continue;
+          }
+
+          eligibleRealOpponents.push(opp);
+        }
+
+        console.log('eligible opponents after filtering:', eligibleRealOpponents);
+
+        // Under the new requirement, mock data is strictly disabled for Simulation Matches.
+        // If no real opponents are found, show a specific error.
+        if (eligibleRealOpponents.length === 0) {
+          let reason = '';
+          if (queryErrorMsg) {
+            reason = `RLS/no permission error: ${queryErrorMsg}`;
+          } else if (rawSupabaseSquads.length === 0) {
+            reason = 'query returned empty (no other squads in database)';
+          } else {
+            const uniqueReasons = Array.from(new Set(rejectedRealSquads.map(r => r.reason)));
+            reason = `All real squads rejected: ${uniqueReasons.join(', ')}`;
+          }
+          console.log('reason if no opponent is found:', reason);
+          throw new Error('No real opponents available.');
+        }
+
+        // Selected opponent selection: OVR expansion among eligible real players
         let eligibleOpponent: MatchmakingSnapshot | null = null;
         let searchRadius = 10;
         let loops = 0;
-
-        // 4. Matchmaking loop with radius expansion (up to OVR radius 100)
         while (!eligibleOpponent && searchRadius <= 100 && loops < 10) {
-          if (isDev) {
-            console.log(`[BattleStore] Search OVR radius: +/- ${searchRadius}`);
-          }
-
-          const candidates = allOpponents.filter(opp => {
-            // Exclude self (already done in service, but check as double-safety)
-            if (opp.user_id === userId) return false;
-
-            // Exclude invalid squads (0 power)
-            if (opp.squad_power <= 0) return false;
-
-            // Check if OVR is within current radius
+          const matchingOvr = eligibleRealOpponents.filter(opp => {
             const ovrDiff = Math.abs(opp.squad_power - attackerOvr);
-            if (ovrDiff > searchRadius) return false;
-
-            return true;
+            return ovrDiff <= searchRadius;
           });
-
-          // 5. Shield Validation for eligible candidates
-          const validCandidates: MatchmakingSnapshot[] = [];
-          for (const cand of candidates) {
-            const shieldRes = await battleService.getShield(cand.user_id);
-            const isShielded = shieldRes.data !== null && shieldRes.data !== undefined;
-            if (isDev) {
-              console.log(`[BattleStore] Shield validation for ${cand.username}: ${isShielded ? 'SHIELDED (Excluded)' : 'ACTIVE (Eligible)'}`);
-              if (isShielded) {
-                console.log(`[DEV-DIAGNOSTIC] Shielded player excluded from matchmaking`, { userId: cand.user_id, username: cand.username });
-              }
-            }
-            if (!isShielded) {
-              validCandidates.push(cand);
-            }
-          }
-
-          if (isDev) {
-            console.log(`[BattleStore] Eligible opponents found at radius ${searchRadius}: ${validCandidates.length}`);
-          }
-
-          if (validCandidates.length > 0) {
-            // Select random opponent from eligible candidates
-            eligibleOpponent = validCandidates[Math.floor(Math.random() * validCandidates.length)];
+          if (matchingOvr.length > 0) {
+            eligibleOpponent = matchingOvr[Math.floor(Math.random() * matchingOvr.length)];
             break;
           }
-
-          // Expand radius
           searchRadius += 10;
           loops++;
         }
 
-        // 6. Fallback if no opponent is found (dynamic search failed to find candidates)
-        if (!eligibleOpponent) {
-          if (isDev) {
-            console.log('[BattleStore] No shielded/valid candidates found in range. Resolving fallback manager.');
-          }
-          // fallback to any opponent from the pool, ignoring OVR radius but still avoiding self/invalid
-          const fallbackList = allOpponents.filter(opp => opp.user_id !== userId && opp.squad_power > 0);
-          if (fallbackList.length > 0) {
-            eligibleOpponent = fallbackList[Math.floor(Math.random() * fallbackList.length)];
-          } else {
-            // Ultimate fallback (e.g. mock manager if database is completely empty)
-            throw new Error('No opponents available in the registry.');
-          }
+        if (!eligibleOpponent && eligibleRealOpponents.length > 0) {
+          eligibleOpponent = eligibleRealOpponents[Math.floor(Math.random() * eligibleRealOpponents.length)];
         }
+
+        if (!eligibleOpponent) {
+          console.log('reason if no opponent is found: OVR search failed to resolve');
+          throw new Error('No real opponents available.');
+        }
+
+        // Pre-evaluate details for hard rule guard checks
+        const opponent = eligibleOpponent as any;
+        const opponentId = opponent.id || opponent.user_id;
+        const opponentUserId = opponent.user_id;
+        const opponentSource = opponent.source || (opponentUserId && opponentUserId.startsWith('mock') ? 'mock' : 'real');
+        const opponentIsMock = opponent.isMock === true || opponentSource === 'mock' || (opponentId && opponentId.startsWith('mock')) || (opponentUserId && opponentUserId.startsWith('mock')) || false;
+        
+        const isRealOpponent = !opponentIsMock && !!opponentUserId && !opponentUserId.startsWith('mock');
+
+        // Console logs right before match starts:
+        console.log('selectedOpponent:', opponent);
+        console.log('selectedOpponent.id:', opponentId);
+        console.log('selectedOpponent.user_id:', opponentUserId);
+        console.log('selectedOpponent.source:', opponentSource);
+        console.log('selectedOpponent.isMock:', opponentIsMock);
+        console.log('isRealOpponent =', isRealOpponent);
+
+        // Hard rule guard
+        if (opponentIsMock || opponentSource === 'mock' || (opponentId && opponentId.startsWith('mock')) || !opponentUserId) {
+          set({ matchmakingState: 'idle', activeBattle: null });
+          useUiStore.getState().showToast("Mock opponents are disabled for Simulation Match.", "error");
+          return; // do NOT start the match, do NOT create battle
+        }
+
+        console.log('selected opponent:', eligibleOpponent);
+        console.log('battle home_user_id:', userId);
+        console.log('battle away_user_id:', eligibleOpponent.user_id);
+
+        // Keep 10 diagnostic logs to browser console for comprehensive debugging:
+        console.log('=== MATCHMAKING DIAGNOSTICS START ===');
+        console.log('1. currentUserId:', userId);
+        console.log('2. currentUserProfile:', useUserStore.getState().profile);
+        console.log('3. currentUserSquad:', squad);
+        console.log('4. currentUserSquad.total_power / OVR:', `Total Power: ${squad?.total_power ?? 0} / OVR: ${attackerOvr}`);
+        console.log('5. all squads fetched from Supabase:', rawSupabaseSquads);
+        console.log('6. eligible opponent squads after filtering:', eligibleRealOpponents);
+        console.log('7. rejected squads with reason:', rejectedRealSquads);
+        if (queryErrorMsg) {
+          console.log('   - RLS/no permission:', queryErrorMsg);
+        }
+        if (rawSupabaseSquads.length === 0 && !queryErrorMsg) {
+          console.log('   - query returned empty: true');
+        }
+        console.log('8. final selected opponent:', eligibleOpponent);
+        console.log('9. whether mock fallback was used:', false);
+        console.log('10. exact reason mock fallback was used: N/A (mock disabled = true)');
+        console.log('=== MATCHMAKING DIAGNOSTICS END ===');
 
         // Artificial search delay for UX excitement (simulate searching)
         await new Promise(r => setTimeout(r, 1500));
 
         // Create the pre-match matched record
-        const battleId = eligibleOpponent.user_id.startsWith('mock-') 
-          ? `battle-${Math.random().toString(36).substring(2, 11)}` 
-          : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const battleId = (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
               const r = Math.random() * 16 | 0;
               return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
             }));
@@ -277,16 +354,43 @@ export const useBattleStore = create<BattleState>((set, get) => {
         });
 
       } catch (err: any) {
+        console.error('[BattleStore] Matchmaking failed:', err);
         set({
           matchmakingState: 'idle',
           error: err.message || 'Matchmaking error. Please try again.',
         });
+        useUiStore.getState().showToast(err.message || 'Matchmaking failed.', 'error');
       }
     },
 
     resolveBattle: async () => {
       const { activeBattle } = get();
-      if (!activeBattle || activeBattle.status !== 'matched') return;
+      if (!activeBattle) return;
+
+      // Hard rule guard check in resolveBattle
+      const opponent = activeBattle.defender_snapshot as any;
+      const opponentId = opponent.id || opponent.user_id;
+      const opponentUserId = opponent.user_id;
+      const opponentSource = opponent.source || (opponentUserId && opponentUserId.startsWith('mock') ? 'mock' : 'real');
+      const opponentIsMock = opponent.isMock === true || opponentSource === 'mock' || (opponentId && opponentId.startsWith('mock')) || (opponentUserId && opponentUserId.startsWith('mock')) || false;
+
+      // Print logs inside resolveBattle too for diagnostics
+      const isRealOpponent = !opponentIsMock && !!opponentUserId && !opponentUserId.startsWith('mock');
+      console.log('resolveBattle called');
+      console.log('selectedOpponent:', opponent);
+      console.log('selectedOpponent.id:', opponentId);
+      console.log('selectedOpponent.user_id:', opponentUserId);
+      console.log('selectedOpponent.source:', opponentSource);
+      console.log('selectedOpponent.isMock:', opponentIsMock);
+      console.log('isRealOpponent =', isRealOpponent);
+
+      if (opponentIsMock || opponentSource === 'mock' || (opponentId && opponentId.startsWith('mock')) || !opponentUserId) {
+        set({ matchmakingState: 'idle', activeBattle: null });
+        useUiStore.getState().showToast("Mock opponents are disabled for Simulation Match.", "error");
+        return;
+      }
+
+      if (activeBattle.status !== 'matched') return;
 
       // 1. Initialize simulation state (Requirement 5 & 7)
       set({
