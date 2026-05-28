@@ -41,6 +41,9 @@ export interface Database {
           starter_draws_remaining: number
           starter_completed: boolean
           starter_show_onboarding: boolean
+          starter_pack_completed: boolean
+          starter_draws_used: number
+          starter_pack_completed_at: string | null
         }
         Insert: {
           id: string
@@ -73,6 +76,9 @@ export interface Database {
           starter_draws_remaining?: number
           starter_completed?: boolean
           starter_show_onboarding?: boolean
+          starter_pack_completed?: boolean
+          starter_draws_used?: number
+          starter_pack_completed_at?: string | null
         }
         Update: {
           id?: string
@@ -105,6 +111,9 @@ export interface Database {
           starter_draws_remaining?: number
           starter_completed?: boolean
           starter_show_onboarding?: boolean
+          starter_pack_completed?: boolean
+          starter_draws_used?: number
+          starter_pack_completed_at?: string | null
         }
         Relationships: [
           {
@@ -576,9 +585,7 @@ export interface Database {
         Returns: string | null
       }
       draw_starter_card_transaction: {
-        Args: {
-          p_user_id: string
-        }
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       draw_card_pack: {

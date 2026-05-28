@@ -60,6 +60,9 @@ export const getMockProfile = (): UserProfile => {
     starterClaimed: false,
     starterDrawsRemaining: 15,
     starterCompleted: false,
+    starterPackCompleted: false,
+    starterDrawsUsed: 0,
+    starterPackCompletedAt: null,
     starterShowOnboarding: false,
   };
   localStorage.setItem('a10_mock_profile', JSON.stringify(defaultMock));
@@ -117,8 +120,13 @@ export const mapProfileRow = (row: Database['public']['Tables']['profiles']['Row
     lastClaimedDate: row.last_claimed_date ?? null,
     missions: (row.missions as unknown as Mission[]) ?? [],
     starterClaimed: row.starter_claimed ?? false,
-    starterDrawsRemaining: row.starter_draws_remaining ?? 15,
-    starterCompleted: row.starter_completed ?? false,
+    starterDrawsRemaining: row.starter_draws_remaining !== undefined && row.starter_draws_remaining !== null
+      ? row.starter_draws_remaining
+      : ((row.starter_claimed ?? false) ? 0 : 15),
+    starterCompleted: row.starter_pack_completed ?? row.starter_completed ?? false,
+    starterPackCompleted: row.starter_pack_completed ?? false,
+    starterDrawsUsed: row.starter_draws_used ?? 0,
+    starterPackCompletedAt: row.starter_pack_completed_at ?? null,
     starterShowOnboarding: row.starter_show_onboarding ?? false,
   };
 };
@@ -187,6 +195,9 @@ export const profileService = {
       if (updates.starterClaimed !== undefined) dbUpdates.starter_claimed = updates.starterClaimed;
       if (updates.starterDrawsRemaining !== undefined) dbUpdates.starter_draws_remaining = updates.starterDrawsRemaining;
       if (updates.starterCompleted !== undefined) dbUpdates.starter_completed = updates.starterCompleted;
+      if (updates.starterPackCompleted !== undefined) dbUpdates.starter_pack_completed = updates.starterPackCompleted;
+      if (updates.starterDrawsUsed !== undefined) dbUpdates.starter_draws_used = updates.starterDrawsUsed;
+      if (updates.starterPackCompletedAt !== undefined) dbUpdates.starter_pack_completed_at = updates.starterPackCompletedAt;
       if (updates.starterShowOnboarding !== undefined) dbUpdates.starter_show_onboarding = updates.starterShowOnboarding;
 
       const { data, error } = await supabase

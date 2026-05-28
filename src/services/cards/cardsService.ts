@@ -391,12 +391,11 @@ export const cardsService = {
       }
 
       // 5. Real Supabase RPC transaction
-      const { data, error } = await supabase.rpc('draw_starter_card_transaction', {
-        p_user_id: userId,
-      });
+      const { data, error } = await supabase.rpc('draw_starter_card_transaction');
 
       if (error) throw error;
-      const userCard = data as unknown as UserCard;
+      const result = data as any;
+      const userCard = result.user_card as UserCard;
       if (userCard && userCard.card) {
         userCard.card = normalizeCard(userCard.card);
       }

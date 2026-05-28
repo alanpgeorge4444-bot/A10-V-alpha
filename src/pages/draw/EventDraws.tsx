@@ -250,7 +250,7 @@ const EventDraws: React.FC = () => {
       </div>
 
       {/* SECTION 1: Starter Squad Recruitment (one-time onboarding, self-cleans after 15 draws) */}
-      {!starterCompleted && (
+      {!starterCompleted && drawsRemaining > 0 && (
         <div className="flex flex-col gap-3 select-none">
           <div className="flex items-center gap-2 px-1">
             <span className="text-[9px] font-black text-emerald-405 uppercase tracking-widest">00 / Starter Pack</span>

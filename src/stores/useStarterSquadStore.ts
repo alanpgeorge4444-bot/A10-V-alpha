@@ -57,8 +57,10 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
       if (!profile) return;
       const current = get();
       const nextClaimed = profile.starterClaimed ?? false;
-      const nextDraws = profile.starterDrawsRemaining ?? TOTAL_STARTER_DRAWS;
-      const nextCompleted = profile.starterCompleted ?? false;
+      const nextDraws = (profile.starterDrawsRemaining !== undefined && profile.starterDrawsRemaining !== null)
+        ? profile.starterDrawsRemaining
+        : (nextClaimed ? 0 : TOTAL_STARTER_DRAWS);
+      const nextCompleted = profile.starterPackCompleted ?? profile.starterCompleted ?? false;
       const nextShow = profile.starterShowOnboarding ?? false;
 
       if (
@@ -102,6 +104,9 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
         starterClaimed: true,
         starterDrawsRemaining: TOTAL_STARTER_DRAWS,
         starterCompleted: false,
+        starterPackCompleted: false,
+        starterDrawsUsed: 0,
+        starterPackCompletedAt: null,
         starterShowOnboarding: true,
       });
     },
@@ -125,6 +130,9 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
       useUserStore.getState().updateProfile({
         starterDrawsRemaining: nextRemaining,
         starterCompleted: nextCompleted,
+        starterPackCompleted: nextCompleted,
+        starterDrawsUsed: TOTAL_STARTER_DRAWS - nextRemaining,
+        starterPackCompletedAt: nextCompleted ? new Date().toISOString() : null,
       });
     },
 
@@ -163,6 +171,9 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
         starterClaimed: true,
         starterDrawsRemaining: TOTAL_STARTER_DRAWS,
         starterCompleted: false,
+        starterPackCompleted: false,
+        starterDrawsUsed: 0,
+        starterPackCompletedAt: null,
         starterShowOnboarding: true,
       });
       return 'ok';

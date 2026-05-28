@@ -49,7 +49,7 @@ export const StarterSquadBanner: React.FC = () => {
   const [isClaiming, setIsClaiming] = useState(false);
 
   // Hidden permanently after completion
-  if (completed) return null;
+  if (completed || drawsRemaining <= 0) return null;
 
   const drawsUsed = TOTAL_STARTER_DRAWS - drawsRemaining;
   const progressPct = (drawsUsed / TOTAL_STARTER_DRAWS) * 100;

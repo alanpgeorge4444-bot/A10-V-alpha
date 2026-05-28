@@ -97,7 +97,10 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   starter_claimed BOOLEAN DEFAULT FALSE NOT NULL,
   starter_draws_remaining INTEGER DEFAULT 15 NOT NULL,
   starter_completed BOOLEAN DEFAULT FALSE NOT NULL,
-  starter_show_onboarding BOOLEAN DEFAULT FALSE NOT NULL
+  starter_show_onboarding BOOLEAN DEFAULT FALSE NOT NULL,
+  starter_pack_completed BOOLEAN DEFAULT FALSE NOT NULL,
+  starter_draws_used INTEGER DEFAULT 0 NOT NULL,
+  starter_pack_completed_at TIMESTAMP WITH TIME ZONE DEFAULT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_profiles_username ON public.profiles(username);

@@ -36,7 +36,7 @@ export const StarterRecruitmentCard: React.FC = () => {
   }, [completed, claimed, drawsRemaining]);
 
   // Permanently hidden only after all 15 draws are done
-  if (completed) return null;
+  if (completed || drawsRemaining <= 0) return null;
 
   const isUnclaimed = !claimed;
   const drawsUsed = TOTAL_STARTER_DRAWS - drawsRemaining;

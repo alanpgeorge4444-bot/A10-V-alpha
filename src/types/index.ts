@@ -117,6 +117,9 @@ export interface UserProfile {
   starterDrawsRemaining: number;
   starterCompleted: boolean;
   starterShowOnboarding: boolean;
+  starterPackCompleted?: boolean;
+  starterDrawsUsed?: number;
+  starterPackCompletedAt?: string | null;
 }
 
 export interface Referral {
