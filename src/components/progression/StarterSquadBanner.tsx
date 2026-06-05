@@ -83,7 +83,8 @@ export const StarterSquadBanner: React.FC = () => {
         return;
       }
 
-      const userCard = response.data;
+      const result = response.data;
+      const userCard = result.user_card || result;
       // Normalize: extract the Card from the UserCard wrapper (same pattern as draw/index.tsx)
       const card: import('@/types').Card = (userCard.card ?? userCard) as import('@/types').Card;
 
@@ -97,22 +98,18 @@ export const StarterSquadBanner: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['inventory', profile.id] });
       queryClient.invalidateQueries({ queryKey: ['profile', profile.id] });
 
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || profile.id === '00000000-0000-0000-0000-000000000000';
-      if (isMock) {
-        // Decrement starter draw counter (persisted locally)
-        consumeStarterDraw();
-      } else {
-        // Fetch updated profile from Supabase and sync to Zustand
-        const { authService } = await import('@/services/auth/authService');
-        const profileRes = await authService.getUserProfile(profile.id);
-        if (profileRes.success && profileRes.data) {
-          useUserStore.getState().setProfile(profileRes.data);
-        }
-      }
+      const nextRemaining = result.starter_draws_remaining !== undefined 
+        ? result.starter_draws_remaining 
+        : Math.max(0, drawsRemaining - 1);
+      const nextCompleted = result.starter_pack_completed !== undefined 
+        ? result.starter_pack_completed 
+        : nextRemaining === 0;
+
+      // Decrement starter draw counter (persisted locally and synced via Zustand profile)
+      consumeStarterDraw(nextRemaining, nextCompleted);
 
       // Sync the starter_recruitment mission in StarterMissionsPanel
-      const finalRemaining = isMock ? (drawsRemaining - 1) : (useUserStore.getState().profile?.starterDrawsRemaining ?? drawsRemaining);
-      const newDrawsUsed = TOTAL_STARTER_DRAWS - finalRemaining;
+      const newDrawsUsed = TOTAL_STARTER_DRAWS - nextRemaining;
       useProgressionStore.getState().syncStarterRecruitmentMission(
         Math.min(newDrawsUsed, TOTAL_STARTER_DRAWS),
         TOTAL_STARTER_DRAWS

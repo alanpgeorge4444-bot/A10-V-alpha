@@ -15,6 +15,7 @@ export interface LevelUpAnimationData {
 export interface DrawRevealData {
   step: 'suspense' | 'revealed';
   card: Card | null;
+  isGoldRush?: boolean;
 }
 
 interface UiState {

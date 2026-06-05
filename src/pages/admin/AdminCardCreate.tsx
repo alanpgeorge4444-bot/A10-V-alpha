@@ -8,6 +8,7 @@ import { storageService } from '@/services/storage/storageService';
 import { BallCard } from '@/components/ball/BallCard';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import type { Card, CardRarity, CardPosition } from '@/types';
+import { audioManager } from '@/utils/audioManager';
 
 const isDev = import.meta.env.DEV;
 
@@ -887,8 +888,7 @@ export const AdminCardCreate: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        const audio = new Audio(audioPreviewUrl);
-                        audio.play().catch(err => console.warn('Audio play block:', err));
+                        audioManager.play(audioPreviewUrl).catch(err => console.warn('Audio play block:', err));
                       }}
                       className="h-7 px-2 rounded bg-indigo-955/20 border border-indigo-900/30 text-indigo-400 text-[8px] font-bold uppercase tracking-wider hover:bg-indigo-900/20 active:scale-95 transition-all"
                     >

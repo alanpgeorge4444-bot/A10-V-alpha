@@ -8,6 +8,7 @@ import { RewardNotificationStack } from '../ui/RewardNotificationStack';
 import { LevelUpOverlay } from '../progression/LevelUpOverlay';
 import { DrawRevealOverlay } from '../progression/DrawRevealOverlay';
 import { StarterOnboardingPopup } from '../progression/StarterOnboardingPopup';
+import { BattleSimulationOverlay } from '../battle/BattleSimulationOverlay';
 import { ROUTES, ROUTE_CONFIGS } from '@/constants';
 
 interface LayoutProps {
@@ -52,7 +53,7 @@ export const PageContainer: React.FC<{ children: React.ReactNode; className?: st
       ref={containerRef}
       onScroll={handleScroll}
       data-page-scroll="true"
-      className={`flex-1 overflow-y-auto px-4 pt-18 pb-[calc(88px+env(safe-area-inset-bottom))] scrollbar-none overscroll-contain select-none page-fade-in ${className}`}
+      className={`flex-1 overflow-y-auto px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] scrollbar-none overscroll-contain select-none page-fade-in ${className}`}
       style={{ WebkitOverflowScrolling: 'touch' }}
     >
       {children}
@@ -129,6 +130,7 @@ export const AppLayout: React.FC<LayoutProps> = ({ children }) => {
       <DrawRevealOverlay
         step={drawRevealData?.step ?? 'idle' as any}
         card={drawRevealData?.card ?? null}
+        isGoldRush={!!drawRevealData?.isGoldRush}
         onContinue={() => {
           setDrawRevealData(null);
           setDrawAnimationPlaying(false);
@@ -146,6 +148,11 @@ export const AppLayout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Starter Squad Onboarding Popup — shown once after claiming starter pack */}
       <StarterOnboardingPopup />
+
+      {/* Battle Simulation Overlay — rendered at layout level (same as DrawRevealOverlay).
+           Uses absolute inset-0 to stay contained inside MobileContainer (position:relative),
+           preserving scroll context and preventing forced viewport reflow. */}
+      <BattleSimulationOverlay />
 
       {/* Stage 8B: Reward Notification Stack (rarity-aware, queued, auto-dismiss) */}
       <RewardNotificationStack />

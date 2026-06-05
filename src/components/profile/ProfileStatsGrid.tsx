@@ -1,15 +1,14 @@
 import React from 'react';
 import { Award, Folder, Target, Users, Zap, Percent } from 'lucide-react';
-import { useReferrals } from '@/hooks/useReferrals';
 import { useCards } from '@/hooks/useCards';
 import type { UserProfile } from '@/types';
 
 interface ProfileStatsGridProps {
   profile: UserProfile;
+  invites?: any[];
 }
 
-export const ProfileStatsGrid: React.FC<ProfileStatsGridProps> = ({ profile }) => {
-  const { data: invites = [] } = useReferrals(profile.id);
+export const ProfileStatsGrid: React.FC<ProfileStatsGridProps> = ({ profile, invites = [] }) => {
   const verifiedCount = invites.filter((r) => r.verified === true).length;
   const { data: cards = [] } = useCards();
 

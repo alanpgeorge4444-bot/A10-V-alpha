@@ -6,6 +6,7 @@ import { ProtectedRoute } from '@/components/layout/ProtectedRoute';
 import { RouteLoadingFallback, NotFoundScreen } from '@/components/ui/Fallbacks';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useRouteAnalytics } from '@/hooks/useRouteAnalytics';
+import { profileService } from '@/services/profile/profileService';
 
 // Lazy load screen pages to optimize initial bundle sizes
 const Dashboard = lazy(() => import('@/pages/home'));
@@ -15,6 +16,7 @@ const Collection = lazy(() => import('@/pages/collection'));
 const Squad = lazy(() => import('@/pages/squad'));
 const Profile = lazy(() => import('@/pages/profile'));
 const PublicProfile = lazy(() => import('@/pages/profile/PublicProfile'));
+const DailyRewardsPage = lazy(() => import('@/pages/daily-rewards'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const SignupPage = lazy(() => import('@/pages/auth/SignupPage'));
 
@@ -80,15 +82,11 @@ export const AppRouter: React.FC = () => {
     if (!isAuthenticated || !userId) return;
 
     // Trigger immediately
-    import('@/services/profile/profileService').then(({ profileService }) => {
-      profileService.updateLastActive(userId);
-    });
+    profileService.updateLastActive(userId);
 
     // Touch every 3 minutes
     const interval = setInterval(() => {
-      import('@/services/profile/profileService').then(({ profileService }) => {
-        profileService.updateLastActive(userId);
-      });
+      profileService.updateLastActive(userId);
     }, 3 * 60 * 1000);
 
     return () => clearInterval(interval);
@@ -100,7 +98,7 @@ export const AppRouter: React.FC = () => {
         <Routes>
           <Route path={ROUTES.HOME} element={<Dashboard />} />
           <Route path={ROUTES.DRAW} element={<Draw />} />
-          <Route path="/draw/events" element={<EventDraws />} />
+          <Route path={ROUTES.EVENTS} element={<EventDraws />} />
           <Route path={ROUTES.COLLECTION} element={<Collection />} />
           
           {/* Public user card showcase links */}
@@ -138,6 +136,14 @@ export const AppRouter: React.FC = () => {
             element={
               <ProtectedRoute>
                 <Profile />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path={ROUTES.DAILY_REWARDS} 
+            element={
+              <ProtectedRoute>
+                <DailyRewardsPage />
               </ProtectedRoute>
             } 
           />

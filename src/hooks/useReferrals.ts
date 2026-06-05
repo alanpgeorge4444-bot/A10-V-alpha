@@ -42,15 +42,9 @@ export const useClaimInviteMilestone = () => {
       // Return both the data and the milestone so onSuccess has it
       return { ...response.data, claimedMilestone: milestone };
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       const profile = useUserStore.getState().profile;
       
-      // Invalidate queries to sync with DB
-      if (profile) {
-        queryClient.invalidateQueries({ queryKey: ['profile', profile.id] });
-        queryClient.invalidateQueries({ queryKey: [REFERRALS_QUERY_KEY, profile.id] });
-      }
-
       // Update local Zustand profile state
       if (profile) {
         const updatedProfile = { ...profile };
@@ -68,7 +62,7 @@ export const useClaimInviteMilestone = () => {
         
         setProfile(updatedProfile);
 
-        // Award XP for verified invite milestones
+        // Award XP for verified invite milestones and wait for database write to resolve before query invalidation
         let xpAwarded = 0;
         if (data.claimedMilestone === 1) {
           xpAwarded = 50;
@@ -79,10 +73,16 @@ export const useClaimInviteMilestone = () => {
         }
 
         if (xpAwarded > 0) {
-          useUserStore.getState().addXp(xpAwarded).catch((err) => {
+          try {
+            await useUserStore.getState().addXp(xpAwarded);
+          } catch (err) {
             console.error('Failed to award milestone XP:', err);
-          });
+          }
         }
+
+        // Invalidate queries to sync with DB AFTER all writes have resolved
+        queryClient.invalidateQueries({ queryKey: ['profile', profile.id] });
+        queryClient.invalidateQueries({ queryKey: [REFERRALS_QUERY_KEY, profile.id] });
       }
 
       // Show toast and popups based on reward type

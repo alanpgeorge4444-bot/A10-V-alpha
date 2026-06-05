@@ -98,30 +98,38 @@ ALTER TABLE public.squads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
 
 -- Cards RLS Policies
+DROP POLICY IF EXISTS "Allow public read access to cards" ON public.cards;
 CREATE POLICY "Allow public read access to cards" ON public.cards
   FOR SELECT TO public USING (true);
 
 -- User Cards RLS Policies
+DROP POLICY IF EXISTS "Allow users to read their own user cards" ON public.user_cards;
 CREATE POLICY "Allow users to read their own user cards" ON public.user_cards
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Allow users to update their own user cards" ON public.user_cards;
 CREATE POLICY "Allow users to update their own user cards" ON public.user_cards
   FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- Squads RLS Policies
+DROP POLICY IF EXISTS "Allow users to read their own squad" ON public.squads;
 CREATE POLICY "Allow users to read their own squad" ON public.squads
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Allow users to insert their own squad" ON public.squads;
 CREATE POLICY "Allow users to insert their own squad" ON public.squads
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Allow users to update their own squad" ON public.squads;
 CREATE POLICY "Allow users to update their own squad" ON public.squads
   FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Allow users to delete their own squad" ON public.squads;
 CREATE POLICY "Allow users to delete their own squad" ON public.squads
   FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- Referrals RLS Policies
+DROP POLICY IF EXISTS "Allow users to read referrals they are involved in" ON public.referrals;
 CREATE POLICY "Allow users to read referrals they are involved in" ON public.referrals
   FOR SELECT TO authenticated USING (auth.uid() = inviter_id OR auth.uid() = invited_id);
 

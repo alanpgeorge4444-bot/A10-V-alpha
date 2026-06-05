@@ -9,7 +9,6 @@ import { AuthForm } from '@/components/auth/AuthForm';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { LoadingSpinner } from '@/components/ui/Loading';
-import { DevConnectionPanel } from '@/components/ui/DevConnectionPanel';
 import { logger } from '@/utils/logger';
 import {
   validateUsername,
@@ -255,9 +254,6 @@ export const SignupPage: React.FC = () => {
             </Link>
           </div>
         </AuthCard>
-
-        {/* Backend Dev Console diagnostic panel */}
-        <DevConnectionPanel />
       </div>
     </div>
   );

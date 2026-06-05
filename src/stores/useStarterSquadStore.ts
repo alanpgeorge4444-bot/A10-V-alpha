@@ -35,7 +35,7 @@ interface StarterSquadState {
   /** Called on first claim — activates the entitlement and shows popup */
   claimStarterPack: () => void;
   /** Decrements one draw — call after each successful starter draw */
-  consumeStarterDraw: () => void;
+  consumeStarterDraw: (nextRemaining: number, nextCompleted: boolean) => void;
   /** Dismiss the onboarding popup */
   dismissOnboardingPopup: () => void;
   /**
@@ -111,12 +111,9 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
       });
     },
 
-    consumeStarterDraw: () => {
+    consumeStarterDraw: (nextRemaining: number, nextCompleted: boolean) => {
       const state = get();
       if (!state.claimed || state.completed) return;
-
-      const nextRemaining = Math.max(0, state.drawsRemaining - 1);
-      const nextCompleted = nextRemaining === 0;
 
       const next = {
         claimed: state.claimed,
@@ -126,14 +123,18 @@ export const useStarterSquadStore = create<StarterSquadState>((set, get) => {
       };
       set(next);
 
-      // Save to Supabase/Zustand profile
-      useUserStore.getState().updateProfile({
-        starterDrawsRemaining: nextRemaining,
-        starterCompleted: nextCompleted,
-        starterPackCompleted: nextCompleted,
-        starterDrawsUsed: TOTAL_STARTER_DRAWS - nextRemaining,
-        starterPackCompletedAt: nextCompleted ? new Date().toISOString() : null,
-      });
+      // Update local profile store only (avoiding database write back)
+      const userStore = useUserStore.getState();
+      if (userStore.profile) {
+        userStore.setProfile({
+          ...userStore.profile,
+          starterDrawsRemaining: nextRemaining,
+          starterCompleted: nextCompleted,
+          starterPackCompleted: nextCompleted,
+          starterDrawsUsed: TOTAL_STARTER_DRAWS - nextRemaining,
+          starterPackCompletedAt: nextCompleted ? new Date().toISOString() : null,
+        });
+      }
     },
 
     dismissOnboardingPopup: () => {

@@ -27,7 +27,7 @@ export const BallFrame: React.FC<BallFrameProps> = ({
         };
       case 'black':
         return {
-          border: 'border-slate-750 bg-gradient-to-b from-slate-900 to-zinc-950 shadow-xl',
+          border: 'border-slate-700 bg-gradient-to-b from-slate-900 to-zinc-950 shadow-xl',
           glow: '',
           shimmer: '',
           overlay: 'bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.02)_0%,transparent_60%)]',
@@ -48,7 +48,7 @@ export const BallFrame: React.FC<BallFrameProps> = ({
         };
       case 'bronze':
         return {
-          border: 'border-amber-700/60 bg-gradient-to-b from-slate-900 to-amber-955/20',
+          border: 'border-amber-700/60 bg-gradient-to-b from-slate-900 to-amber-950/20',
           glow: '',
           shimmer: '',
           overlay: '',

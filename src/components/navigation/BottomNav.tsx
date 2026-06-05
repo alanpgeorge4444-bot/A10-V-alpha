@@ -1,14 +1,27 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NAVIGATION_ITEMS } from '@/constants';
+import { useProgressionStore } from '@/stores/useProgressionStore';
+import { useUserStore } from '@/stores/useUserStore';
 
 export const BottomNav: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const profile = useUserStore((state) => state.profile);
+  const checkDailyStatus = useProgressionStore((state) => state.checkDailyStatus);
+
+  const hasClaimableReward = React.useMemo(() => {
+    if (!profile) return false;
+    try {
+      return checkDailyStatus().canClaim;
+    } catch {
+      return false;
+    }
+  }, [profile, checkDailyStatus]);
 
   return (
     <nav 
-      className="fixed bottom-0 left-auto right-auto w-full max-w-[480px] h-[72px] bg-slate-950/85 backdrop-blur-lg border-t border-slate-900/60 flex items-center justify-around px-2 z-40 pb-[env(safe-area-inset-bottom)] select-none"
+      className="absolute bottom-0 left-0 right-0 w-full h-[calc(4.5rem+env(safe-area-inset-bottom))] bg-slate-950/85 backdrop-blur-lg border-t border-slate-900/60 flex items-center justify-around px-2 z-40 pb-[env(safe-area-inset-bottom)] select-none"
       role="navigation"
       aria-label="Bottom Navigation"
     >
@@ -29,12 +42,15 @@ export const BottomNav: React.FC = () => {
               <span className="absolute top-0 w-8 h-[3px] rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]" />
             )}
 
-            <div className={`p-1 rounded-xl transition-all duration-200 ${
+            <div className={`p-1 rounded-xl transition-all duration-200 relative ${
               isActive 
                 ? 'text-emerald-500 scale-110 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]' 
-                : 'group-hover:text-slate-250 text-slate-400'
+                : 'group-hover:text-slate-200 text-slate-400'
             }`}>
               <Icon className="w-[22px] h-[22px]" />
+              {item.path === '/profile' && hasClaimableReward && (
+                <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-slate-950 shadow-[0_0_6px_#10b981] animate-pulse" />
+              )}
             </div>
 
             <span className={`text-[10px] tracking-wide font-semibold transition-colors duration-150 ${

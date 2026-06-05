@@ -1,27 +1,23 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { PageContainer } from '../../components/layout/AppLayout';
-import { Calendar, Lock, Sparkles, Clock, Star, Shield, Zap, Coins } from 'lucide-react';
-import type { EventBanner } from '@/types';
+import { Calendar, Lock, Sparkles, Clock, Star, Shield, Zap, Coins, Gift, Eye, ArrowLeft } from 'lucide-react';
+import type { EventBanner, Card } from '@/types';
+import { useCards } from '@/hooks/useCards';
+import { BallCard } from '@/components/ball/BallCard';
+import { BallDetailModal } from '@/components/ball/BallDetailModal';
 import { useUserStore } from '../../stores/useUserStore';
 import { StarterSquadBanner } from '@/components/progression/StarterSquadBanner';
 import { useStarterSquadStore } from '@/stores/useStarterSquadStore';
 import { useUiStore } from '@/stores/useUiStore';
+import { useProgressionStore } from '@/stores/useProgressionStore';
+import { cardsService } from '@/services/cards/cardsService';
+import { audioManager } from '@/utils/audioManager';
+import { getResolvedCardAudio } from '@/services/cards/cardSchemaService';
 
-// ─── Teaser Event Banner definitions ─────────────────────────────────────────
-//
-// Architecture note: When real events go live, replace these with API/service
-// responses from an eventsService.fetchActiveBanners() call. The EventBanner
-// type in types/index.ts supports: boostedProbability, guaranteeAfterPulls,
-// limitedPerUser, countdown startsAt/endsAt, and pool metadata.
-//
-// Future compatibility:
-//   - seasonal events (festival draws, tournament spotlights)
-//   - battle_rewards (ranked season culmination draws)
-//   - referral_rewards (milestone legend unlocks)
-//   - daily_rewards (free daily ticket draws)
-
-const TEASER_EVENTS: (EventBanner & { comingSoonLabel: string; accentColor: string; glowColor: string })[] = [
+// ─── Event Banner configurations ─────────────────────────────────────────────
+const EVENTS_CONFIG: (EventBanner & { comingSoonLabel: string; accentColor: string; glowColor: string })[] = [
   {
     id: 'event-legend-spotlight-001',
     slug: 'legend-spotlight-s1',
@@ -38,22 +34,22 @@ const TEASER_EVENTS: (EventBanner & { comingSoonLabel: string; accentColor: stri
     limitedPerUser: 10,
     comingSoonLabel: 'Season 1',
     accentColor: 'text-amber-400',
-    glowColor: 'border-amber-500/30 shadow-amber-500/10',
+    glowColor: 'border-amber-500/25 shadow-amber-500/10',
   },
   {
     id: 'event-boosted-gold-001',
     slug: 'gold-rush-s1',
     title: 'Gold Rush',
     subtitle: 'Boosted Gold Pool',
-    description: 'Triple the Gold rarity pull rate. A limited recruitment window to strengthen your squad with elite collectibles.',
-    status: 'upcoming',
+    description: 'Recruit only Gold and higher cards (Gold, Black, Legend). A limited recruitment window to strengthen your squad with elite collectibles.',
+    status: 'active', // ENABLED & ACTIVE
     pool: 'boosted_gold',
-    costCredits: 200,
+    costCredits: 300, // COST IS 300
     featuredRarity: 'gold',
     boostedProbability: 0.15,
-    comingSoonLabel: 'Coming Soon',
+    comingSoonLabel: 'Active Event',
     accentColor: 'text-yellow-400',
-    glowColor: 'border-yellow-500/25 shadow-yellow-500/10',
+    glowColor: 'border-yellow-500/50 shadow-yellow-500/25 shadow-md',
   },
   {
     id: 'event-seasonal-001',
@@ -71,8 +67,8 @@ const TEASER_EVENTS: (EventBanner & { comingSoonLabel: string; accentColor: stri
   },
 ];
 
-// ─── Single event teaser card ─────────────────────────────────────────────────
-const EventTeaserCard: React.FC<{ event: typeof TEASER_EVENTS[0] }> = ({ event }) => {
+// ─── Single event teaser card (Locked Banners) ────────────────────────────────
+const EventTeaserCard: React.FC<{ event: typeof EVENTS_CONFIG[0] }> = ({ event }) => {
   const statusLabel = event.status === 'upcoming' ? 'Upcoming' : 'Teaser';
   const rarityInitial = event.featuredRarity ? event.featuredRarity[0].toUpperCase() : '?';
 
@@ -109,7 +105,6 @@ const EventTeaserCard: React.FC<{ event: typeof TEASER_EVENTS[0] }> = ({ event }
 
       {/* Blurred preview silhouette */}
       <div className="h-28 bg-slate-900/40 border border-slate-900/60 rounded-2xl flex items-center justify-center relative overflow-hidden">
-        {/* Blurred rarity glow center */}
         <div className={`absolute w-20 h-20 rounded-full blur-3xl opacity-30 ${
           event.featuredRarity === 'legend' ? 'bg-amber-400' :
           event.featuredRarity === 'gold'   ? 'bg-yellow-400' :
@@ -117,7 +112,6 @@ const EventTeaserCard: React.FC<{ event: typeof TEASER_EVENTS[0] }> = ({ event }
                                               'bg-emerald-400'
         }`} />
 
-        {/* Silhouette cards (blurred / unknown) */}
         <div className="flex items-center gap-3 z-10">
           {[0, 1, 2].map((i) => (
             <div
@@ -145,7 +139,7 @@ const EventTeaserCard: React.FC<{ event: typeof TEASER_EVENTS[0] }> = ({ event }
       </div>
 
       {/* Description */}
-      <p className="text-[10px] text-slate-450 leading-relaxed">
+      <p className="text-[10px] text-slate-450 leading-relaxed text-left">
         {event.description}
       </p>
 
@@ -183,16 +177,134 @@ const EventTeaserCard: React.FC<{ event: typeof TEASER_EVENTS[0] }> = ({ event }
   );
 };
 
+// ─── Single active event card (Fully Functional Draws) ──────────────────────
+const ActiveEventCard: React.FC<{ 
+  event: typeof EVENTS_CONFIG[0]; 
+  onDraw: (slug: string, cost: number) => void;
+  isDrawPlaying: boolean;
+  onShowPool: () => void;
+}> = ({ event, onDraw, isDrawPlaying, onShowPool }) => {
+  const rarityInitial = event.featuredRarity ? event.featuredRarity[0].toUpperCase() : '?';
+
+  return (
+    <div className={`relative bg-slate-950/65 border rounded-3xl p-5 flex flex-col gap-4 overflow-hidden shadow-2xl transition-all ${event.glowColor}`}>
+      {/* Decorative blurred background orb */}
+      <div className={`absolute -top-8 -right-8 w-32 h-32 rounded-full blur-3xl opacity-25 pointer-events-none bg-yellow-500`} />
+
+      {/* Header row */}
+      <div className="flex justify-between items-start">
+        <div className="flex flex-col gap-0.5">
+          <span className={`text-[9px] font-black uppercase tracking-widest ${event.accentColor}`}>
+            {event.comingSoonLabel}
+          </span>
+          <h3 className="text-base font-black text-white uppercase tracking-tight">
+            {event.title}
+          </h3>
+          <span className="text-[10px] text-slate-400 font-bold">{event.subtitle}</span>
+        </div>
+
+        {/* Status badge */}
+        <div className="flex items-center gap-1 bg-emerald-950/40 border border-emerald-900/60 px-2.5 py-1 rounded-xl animate-pulse">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <span className="text-[7.5px] font-black text-emerald-400 uppercase tracking-widest">
+            LIVE EVENT
+          </span>
+        </div>
+      </div>
+
+      {/* Visual gacha preview container */}
+      <div className="h-32 bg-slate-900/35 border border-slate-900/50 rounded-2xl flex items-center justify-center relative overflow-hidden">
+        <div className="absolute w-24 h-24 bg-yellow-500/5 rounded-full blur-2xl animate-pulse" />
+        
+        <div className="flex items-center gap-3.5 z-10">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className={`rounded-xl border bg-slate-900 flex items-center justify-center font-black backdrop-blur-sm select-none transition-all ${
+                i === 1
+                  ? 'w-18 h-24 border-yellow-500 text-sm text-yellow-400 scale-110 shadow-lg shadow-yellow-950/20'
+                  : 'w-14 h-20 border-slate-800 text-xs text-slate-700 opacity-60'
+              }`}
+            >
+              <span className={`font-black text-sm ${i === 1 ? 'text-yellow-400 animate-pulse' : 'text-slate-605'}`}>
+                {i === 1 ? 'GOLD+' : rarityInitial}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Description */}
+      <p className="text-[10.5px] text-slate-400 leading-relaxed text-left">
+        {event.description}
+      </p>
+
+      {/* Pull metadata / Cost display */}
+      <div className="flex justify-between items-center bg-slate-900/50 border border-slate-850 p-3 rounded-2xl">
+        <div className="flex flex-col gap-0.5 text-left">
+          <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest leading-none">Pool Contents</span>
+          <span className="text-[10px] font-bold text-slate-350">Gold, Black, &amp; Legend Cards</span>
+        </div>
+        <div className="flex flex-col items-end gap-0.5 bg-slate-950/80 border border-slate-900 px-3 py-1.5 rounded-xl">
+          <span className="text-[7.5px] font-black text-slate-500 uppercase tracking-widest">Cost</span>
+          <span className="text-xs font-black text-amber-400 flex items-center gap-1 font-mono">
+            <Coins className="w-3.5 h-3.5 text-amber-500" />
+            {event.costCredits}
+          </span>
+        </div>
+      </div>
+
+      {/* Active Draw Button Group */}
+      <div className="flex gap-3 w-full">
+        <button
+          onClick={() => onDraw(event.slug, event.costCredits)}
+          disabled={isDrawPlaying}
+          className={`flex-[2] h-12 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-yellow-500 min-h-[48px] ${
+            isDrawPlaying
+              ? 'bg-slate-950 border border-slate-900 text-slate-600 cursor-not-allowed shadow-inner'
+              : 'bg-yellow-600 hover:bg-yellow-550 text-slate-950 active:scale-95 shadow-yellow-950/20'
+          }`}
+        >
+          <Gift className="w-4 h-4 text-slate-950" />
+          <span>{isDrawPlaying ? 'Recruiting...' : 'Open (1x)'}</span>
+        </button>
+        <button
+          onClick={onShowPool}
+          disabled={isDrawPlaying}
+          className="flex-[1] h-12 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer shadow-lg bg-slate-900 hover:bg-slate-800 border border-slate-850 text-slate-300 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed min-h-[48px]"
+        >
+          <Eye className="w-4.5 h-4.5" />
+          <span>Show</span>
+        </button>
+      </div>
+    </div>
+  );
+};
+
 // ─── Main Event Draws Page ────────────────────────────────────────────────────
-const EventDraws: React.FC = () => {
+export const EventDraws: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const profile = useUserStore((s) => s.profile);
+  const { deductCredits } = useUserStore();
   const { completed: starterCompleted, drawsRemaining, resetForTesting } = useStarterSquadStore();
-  const showToast = useUiStore((s) => s.showToast);
+  const {
+    isDrawAnimationPlaying,
+    setDrawAnimationPlaying,
+    showToast,
+    showNotification,
+    setNotificationsSuppressed,
+    setDrawRevealData,
+    setRevealOverlayOpen,
+  } = useUiStore();
 
   const isDev = import.meta.env.DEV;
-  // Show dev utility only in mock/dev session
-  const isDevSession = localStorage.getItem('a10-mock-session') === 'true';
+  const isDevSession = import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true';
+
+  // Local state for pool view inline transition
+  const [viewingPoolType, setViewingPoolType] = React.useState<'gold_rush' | null>(null);
+  const [selectedCard, setSelectedCard] = React.useState<Card | null>(null);
+  const { data: cards = [], isLoading: isLoadingCards } = useCards();
 
   const handleDevReset = () => {
     if (!isDev) return;
@@ -206,6 +318,179 @@ const EventDraws: React.FC = () => {
       showToast('Starter Recruitment reset for testing. Head to Starter Pack section.', 'success');
     }
   };
+
+  const handleDrawEvent = async (bannerSlug: string, cost: number) => {
+    if (isDrawAnimationPlaying || !profile) return;
+
+    if (profile.drawCredits < cost) {
+      showToast('Insufficient credits! Earn more through daily rewards or referrals.', 'error');
+      return;
+    }
+
+    // Unlock audio context
+    audioManager.unlock();
+
+    setDrawAnimationPlaying(true);
+    setNotificationsSuppressed(true);
+
+    try {
+      // Execute gacha draw call
+      // Map bannerSlug to backend type 'gold_rush'
+      const bannerType = bannerSlug === 'gold-rush-s1' ? 'gold_rush' : 'standard';
+      const response = await cardsService.drawCard(profile.id, bannerType);
+
+      if (response.error || !response.data) {
+        showToast(response.error?.message || 'Event recruitment failed.', 'error');
+        setDrawAnimationPlaying(false);
+        setNotificationsSuppressed(false);
+        return;
+      }
+
+      const result = response.data;
+      const userCard = result.user_card || result;
+      const card = userCard.card || userCard;
+
+      if (result.profile) {
+        useUserStore.getState().updateProfile({
+          drawCredits: result.profile.draw_credits,
+          rewardTickets: result.profile.reward_tickets,
+        });
+      } else {
+        deductCredits(cost);
+      }
+
+      showNotification('credits_earned', 'Credits Deducted', {
+        subtitle: 'Gold Rush Event Recruitment',
+        amount: cost,
+      });
+
+      const resolvedAudio = getResolvedCardAudio(card);
+      if (resolvedAudio) {
+        audioManager.preloadAndUnlock(resolvedAudio);
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['inventory', profile.id] });
+
+      // Increment starter missions
+      useProgressionStore.getState().incrementMissionProgress('recruit_1', 1);
+      useProgressionStore.getState().incrementMissionProgress('recruit_3', 1);
+
+      // Award XP
+      useUserStore.getState().addXp(10); // Event draw awards more XP
+
+      // Trigger reveal
+      triggerRevealSequence(card, bannerSlug === 'gold-rush-s1');
+    } catch {
+      showToast('An unexpected error occurred during draw.', 'error');
+      setDrawAnimationPlaying(false);
+      setNotificationsSuppressed(false);
+    }
+  };
+
+  const triggerRevealSequence = (card: Card, isGoldRush: boolean) => {
+    setDrawRevealData({ step: 'suspense', card, isGoldRush });
+    setRevealOverlayOpen(true);
+
+    const rarity = card.rarity.toLowerCase();
+    let suspenseDuration = 1500;
+    if (rarity === 'gold') suspenseDuration = 2000;
+    else if (rarity === 'black') suspenseDuration = 2500;
+    else if (rarity === 'legend') suspenseDuration = 3000;
+
+    setTimeout(() => {
+      setDrawRevealData({ step: 'revealed', card, isGoldRush });
+      showNotification('ball_obtained', card.name, {
+        subtitle: `${card.rarity.charAt(0).toUpperCase() + card.rarity.slice(1)} Event Ball recruited`,
+        rarity: card.rarity,
+        duration: 4000,
+      });
+    }, suspenseDuration);
+  };
+
+  const activeEvents = EVENTS_CONFIG.filter((e) => e.status === 'active');
+  const teaserEvents = EVENTS_CONFIG.filter((e) => e.status !== 'active');
+
+  // Filter and sort cards for gold_rush pool view
+  const poolCards = cards.filter((c) => 
+    c.is_active !== false &&
+    c.hidden_from_recruit !== true &&
+    ['gold', 'black', 'legend'].includes(c.rarity.toLowerCase())
+  );
+
+  const rarityOrder = ['legend', 'black', 'gold', 'silver', 'bronze', 'white'];
+  const sortedCards = [...poolCards].sort((a, b) => {
+    const rarityDiff = rarityOrder.indexOf(a.rarity.toLowerCase()) - rarityOrder.indexOf(b.rarity.toLowerCase());
+    if (rarityDiff !== 0) return rarityDiff;
+    return b.power - a.power;
+  });
+
+  if (viewingPoolType === 'gold_rush') {
+    return (
+      <PageContainer className="bg-radial-pitch flex flex-col gap-4 overflow-y-auto pb-6">
+        {/* Pool Header */}
+        <div className="flex items-center gap-3 select-none">
+          <button
+            onClick={() => setViewingPoolType(null)}
+            className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-900/60 text-slate-400 hover:text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center min-h-[40px]"
+            aria-label="Go back to recruitment"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[10px] font-black text-amber-450 uppercase tracking-widest leading-none">
+              Available Players
+            </span>
+            <h1 className="text-xl font-black text-white uppercase tracking-tight">
+              Gold Rush Pool
+            </h1>
+          </div>
+        </div>
+
+        {/* Info Box */}
+        <div className="bg-slate-950/40 border border-slate-900/60 rounded-xl p-3 text-[10px] text-slate-400 leading-relaxed select-none">
+          This pool contains Gold, Black, and Legendary rarity cards. Tap any player to inspect their technical parameters and play their voice shouts.
+        </div>
+
+        {/* Cards Grid */}
+        <div className="flex-1">
+          {isLoadingCards ? (
+            <div className="h-64 flex items-center justify-center">
+              <span className="text-xs font-black uppercase text-slate-500 tracking-wider animate-pulse">
+                Loading Pool...
+              </span>
+            </div>
+          ) : sortedCards.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-slate-500 text-xs font-bold">
+              No players available in this recruitment pool.
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2.5 justify-items-center">
+              {sortedCards.map((card) => (
+                <BallCard
+                  key={card.id}
+                  card={card}
+                  size="sm"
+                  fullArt={true}
+                  onClick={() => setSelectedCard(card)}
+                  className="transform active:scale-95 transition-transform"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Card Detail Modal */}
+        {selectedCard && (
+          <BallDetailModal
+            isOpen={true}
+            card={selectedCard}
+            onClose={() => setSelectedCard(null)}
+            isPreview={true}
+          />
+        )}
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer className="bg-radial-pitch flex flex-col gap-5 overflow-y-auto pb-6">
@@ -249,7 +534,7 @@ const EventDraws: React.FC = () => {
         </button>
       </div>
 
-      {/* SECTION 1: Starter Squad Recruitment (one-time onboarding, self-cleans after 15 draws) */}
+      {/* SECTION 1: Starter Squad Recruitment */}
       {!starterCompleted && drawsRemaining > 0 && (
         <div className="flex flex-col gap-3 select-none">
           <div className="flex items-center gap-2 px-1">
@@ -260,49 +545,66 @@ const EventDraws: React.FC = () => {
         </div>
       )}
 
-      {/* SECTION 2: No active events placeholder */}
-      <div className="bg-slate-950/40 border border-slate-900/60 rounded-2xl p-5 flex flex-col items-center gap-3 text-center select-none">
-        <div className="w-12 h-12 rounded-full bg-slate-900/80 border border-slate-800 flex items-center justify-center">
-          <Calendar className="w-5 h-5 text-slate-600" />
+      {/* SECTION 2: Active Events Campaigns */}
+      <div className="flex flex-col gap-3 select-none">
+        <div className="flex items-center gap-2 px-1">
+          <span className="text-[9px] font-black text-yellow-405 uppercase tracking-widest">01 / Live Campaigns</span>
+          <div className="h-[1px] bg-slate-900/40 flex-1" />
         </div>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-sm font-black text-white uppercase tracking-tight">
-            No Active Events
-          </span>
-          <span className="text-[10px] text-slate-500 max-w-[220px] leading-relaxed">
-            Legends arrive during special events. Check back soon for upcoming spotlights and seasonal draws.
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 bg-amber-950/20 border border-amber-900/30 rounded-xl px-3 py-1.5">
-          <Sparkles className="w-3 h-3 text-amber-500 animate-pulse" />
-          <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest">
-            Event Season 1 — Coming Soon
-          </span>
-        </div>
+
+        {activeEvents.length === 0 ? (
+          /* Placeholder shown if no active events */
+          <div className="bg-slate-950/40 border border-slate-900/60 rounded-2xl p-5 flex flex-col items-center gap-3 text-center">
+            <div className="w-12 h-12 rounded-full bg-slate-900/80 border border-slate-800 flex items-center justify-center">
+              <Calendar className="w-5 h-5 text-slate-600" />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-black text-white uppercase tracking-tight">
+                No Active Events
+              </span>
+              <span className="text-[10px] text-slate-500 max-w-[220px] leading-relaxed">
+                Legends arrive during special events. Check back soon for upcoming spotlights and seasonal draws.
+              </span>
+            </div>
+          </div>
+        ) : (
+          /* Active event cards */
+          <div className="flex flex-col gap-4">
+            {activeEvents.map((event) => (
+              <ActiveEventCard 
+                key={event.id} 
+                event={event} 
+                onDraw={handleDrawEvent}
+                isDrawPlaying={isDrawAnimationPlaying}
+                onShowPool={() => setViewingPoolType('gold_rush')}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Upcoming event teaser cards */}
-      <div className="flex flex-col gap-4 select-none">
-        <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
-          Upcoming Banners
-        </span>
-        {TEASER_EVENTS.map((event) => (
-          <EventTeaserCard key={event.id} event={event} />
-        ))}
-      </div>
+      {/* SECTION 3: Upcoming event teaser cards */}
+      {teaserEvents.length > 0 && (
+        <div className="flex flex-col gap-4 select-none">
+          <div className="flex items-center gap-2 px-1">
+            <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">02 / Upcoming Banners</span>
+            <div className="h-[1px] bg-slate-900/40 flex-1" />
+          </div>
+          {teaserEvents.map((event) => (
+            <EventTeaserCard key={event.id} event={event} />
+          ))}
+        </div>
+      )}
 
       {/* Architecture note footer */}
       <div className="flex items-start gap-2 bg-slate-950/30 border border-slate-900/40 p-3 rounded-xl select-none">
         <Sparkles className="w-3 h-3 text-emerald-500 shrink-0 mt-0.5" />
-        <span className="text-[9px] text-slate-500 leading-relaxed">
+        <span className="text-[9px] text-slate-505 leading-relaxed">
           Event Draws feature Legend rarity, boosted probabilities, pity systems, and limited-per-account pulls. Events will be announced in-app.
         </span>
       </div>
 
-      {/* ── DEV ONLY: Starter Squad Testing Utility ────────────────────────────
-           Gated by mock session flag. Not visible to production users.
-           Remove this section before production launch.
-      ─────────────────────────────────────────────────────────────────────── */}
+      {/* DEV ONLY: Starter Squad Testing Utility */}
       {isDevSession && (
         <div className={`border border-dashed rounded-xl p-3 flex flex-col gap-2.5 select-none ${
           isDev ? 'border-slate-700/50' : 'border-slate-800/30 opacity-60 bg-slate-950/20'

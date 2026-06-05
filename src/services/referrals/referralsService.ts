@@ -50,7 +50,7 @@ export const referralsService = {
    */
   getReferralList: (inviterId: string): Promise<ApiResponse<any[]>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || inviterId === '00000000-0000-0000-0000-000000000000') {
+      if ((import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') || inviterId === '00000000-0000-0000-0000-000000000000') {
         return getMockReferralList();
       }
       try {
@@ -72,7 +72,7 @@ export const referralsService = {
    */
   applyReferralCode: (refereeId: string, referralCode: string): Promise<ApiResponse<any>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || refereeId === '00000000-0000-0000-0000-000000000000') {
+      if ((import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') || refereeId === '00000000-0000-0000-0000-000000000000') {
         const cleaned = referralCode.trim().toUpperCase();
         if (cleaned === 'A10-MOCK10' || cleaned.startsWith('A10-')) {
           return { success: true, message: 'Referral code applied successfully!' };
@@ -93,7 +93,7 @@ export const referralsService = {
    */
   verifyReferral: (refereeId: string): Promise<ApiResponse<any>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || refereeId === '00000000-0000-0000-0000-000000000000') {
+      if ((import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') || refereeId === '00000000-0000-0000-0000-000000000000') {
         const list = getMockReferralList();
         const item = list.find((r: any) => r.invited_id === refereeId);
         if (item) {
@@ -133,7 +133,7 @@ export const referralsService = {
    */
   claimInviteMilestone: (milestone: number): Promise<ApiResponse<any>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true') {
+      if (import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') {
         const { getMockProfile, saveMockProfile } = await import('@/services/profile/profileService');
         const profile = getMockProfile();
         const claimed = profile.claimedInviteMilestones ?? [];

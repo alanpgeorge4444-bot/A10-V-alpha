@@ -9,7 +9,10 @@ import { cardsService } from '@/services/cards/cardsService';
 import { audioManager } from '@/utils/audioManager';
 import { getResolvedCardAudio } from '@/services/cards/cardSchemaService';
 import type { Card } from '@/types';
-import { Sparkles, Coins, Gift, Zap, Calendar, ChevronRight, Ticket } from 'lucide-react';
+import { Sparkles, Coins, Gift, Zap, Calendar, ChevronRight, Ticket, Eye, ArrowLeft } from 'lucide-react';
+import { useCards } from '@/hooks/useCards';
+import { BallCard } from '@/components/ball/BallCard';
+import { BallDetailModal } from '@/components/ball/BallDetailModal';
 
 const Draw: React.FC = () => {
   const navigate = useNavigate();
@@ -25,8 +28,10 @@ const Draw: React.FC = () => {
     setRevealOverlayOpen,
   } = useUiStore();
 
-  // Local state — only tracks in-flight draw for the suspense window between
-  // triggerRevealSequence being called and the overlay appearing in the store.
+  // Local state for pool view inline transition
+  const [viewingPoolType, setViewingPoolType] = React.useState<'standard' | null>(null);
+  const [selectedCard, setSelectedCard] = React.useState<Card | null>(null);
+  const { data: cards = [], isLoading: isLoadingCards } = useCards();
 
   const handleDraw = async () => {
     if (isDrawAnimationPlaying || !profile) return;
@@ -57,17 +62,26 @@ const Draw: React.FC = () => {
         return;
       }
 
-      // 3. Deduct Zustand credits locally to update UI instantly
-      deductCredits(cost);
+      const result = response.data;
+      const userCard = result.user_card || result;
+      const card = userCard.card || userCard; // Normalize mock or real response
+
+      if (result.profile) {
+        // Update balance locally from server response
+        useUserStore.getState().updateProfile({
+          drawCredits: result.profile.draw_credits,
+          rewardTickets: result.profile.reward_tickets,
+        });
+      } else {
+        // Deduct Zustand credits locally to update UI instantly in mock session
+        deductCredits(cost);
+      }
 
       // Stage 8B: credits_earned notification
       showNotification('credits_earned', 'Credits Deducted', {
         subtitle: 'Standard Recruitment',
         amount: cost,
       });
-
-      const userCard = response.data;
-      const card = userCard.card || userCard; // Normalize mock or real response
 
       // Preload and unlock audio immediately when API returns (within user gesture window)
       const resolvedAudio = getResolvedCardAudio(card);
@@ -132,6 +146,89 @@ const Draw: React.FC = () => {
     }, suspenseDuration);
   };
 
+  // Filter and sort cards for standard pool view
+  const poolCards = cards.filter((c) => 
+    c.is_active !== false &&
+    c.hidden_from_recruit !== true &&
+    c.available_in_standard_pool !== false &&
+    c.event_only !== true
+  );
+
+  const rarityOrder = ['legend', 'black', 'gold', 'silver', 'bronze', 'white'];
+  const sortedCards = [...poolCards].sort((a, b) => {
+    const rarityDiff = rarityOrder.indexOf(a.rarity.toLowerCase()) - rarityOrder.indexOf(b.rarity.toLowerCase());
+    if (rarityDiff !== 0) return rarityDiff;
+    return b.power - a.power;
+  });
+
+  if (viewingPoolType === 'standard') {
+    return (
+      <PageContainer className="bg-radial-pitch flex flex-col gap-4 overflow-y-auto pb-6">
+        {/* Pool Header */}
+        <div className="flex items-center gap-3 select-none">
+          <button
+            onClick={() => setViewingPoolType(null)}
+            className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-900/60 text-slate-400 hover:text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center min-h-[40px]"
+            aria-label="Go back to recruitment"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest leading-none">
+              Available Players
+            </span>
+            <h1 className="text-xl font-black text-white uppercase tracking-tight">
+              Standard Pool
+            </h1>
+          </div>
+        </div>
+
+        {/* Info Box */}
+        <div className="bg-slate-950/40 border border-slate-900/60 rounded-xl p-3 text-[10px] text-slate-405 leading-relaxed select-none">
+          This pool contains Bronze, Silver, Gold, and Black rarity cards. Tap any player to inspect their technical parameters and play their voice shouts.
+        </div>
+
+        {/* Cards Grid */}
+        <div className="flex-1">
+          {isLoadingCards ? (
+            <div className="h-64 flex items-center justify-center">
+              <span className="text-xs font-black uppercase text-slate-500 tracking-wider animate-pulse">
+                Loading Pool...
+              </span>
+            </div>
+          ) : sortedCards.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-slate-550 text-xs font-bold">
+              No players available in this recruitment pool.
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2.5 justify-items-center">
+              {sortedCards.map((card) => (
+                <BallCard
+                  key={card.id}
+                  card={card}
+                  size="sm"
+                  fullArt={true}
+                  onClick={() => setSelectedCard(card)}
+                  className="transform active:scale-95 transition-transform"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Card Detail Modal */}
+        {selectedCard && (
+          <BallDetailModal
+            isOpen={true}
+            card={selectedCard}
+            onClose={() => setSelectedCard(null)}
+            isPreview={true}
+          />
+        )}
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer className="bg-radial-pitch flex flex-col gap-5 overflow-y-auto pb-6">
       {/* Hub Header */}
@@ -171,8 +268,8 @@ const Draw: React.FC = () => {
         >
           <Calendar className="w-3 h-3" />
           Events
-          <span className="text-[7px] bg-amber-500/20 text-amber-400 border border-amber-500/30 px-1 py-0.5 rounded leading-none font-black">
-            SOON
+          <span className="text-[7px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1 py-0.5 rounded leading-none font-black animate-pulse">
+            LIVE
           </span>
         </button>
       </div>
@@ -249,18 +346,28 @@ const Draw: React.FC = () => {
             </div>
           </div>
 
-          <button
-            onClick={handleDraw}
-            disabled={isDrawAnimationPlaying}
-            className={`w-full h-14 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all duration-200 cursor-pointer shadow-lg ${
-              isDrawAnimationPlaying
-                ? 'bg-slate-950 border border-slate-900 text-slate-600 cursor-not-allowed shadow-inner'
-                : 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95 shadow-emerald-600/25'
-            }`}
-          >
-            <Gift className="w-4.5 h-4.5" />
-            <span>{isDrawAnimationPlaying ? 'Recruiting...' : 'Recruit 1x Ball'}</span>
-          </button>
+          <div className="flex gap-3 w-full">
+            <button
+              onClick={handleDraw}
+              disabled={isDrawAnimationPlaying}
+              className={`flex-[2] h-14 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer shadow-lg ${
+                isDrawAnimationPlaying
+                  ? 'bg-slate-950 border border-slate-900 text-slate-600 cursor-not-allowed shadow-inner'
+                  : 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95 shadow-emerald-600/25'
+              }`}
+            >
+              <Gift className="w-4.5 h-4.5" />
+              <span>{isDrawAnimationPlaying ? 'Recruiting...' : 'Open (1x)'}</span>
+            </button>
+            <button
+              onClick={() => setViewingPoolType('standard')}
+              disabled={isDrawAnimationPlaying}
+              className="flex-[1] h-14 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer shadow-lg bg-slate-900 hover:bg-slate-800 border border-slate-850 text-slate-300 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Eye className="w-4.5 h-4.5" />
+              <span>Show</span>
+            </button>
+          </div>
         </div>
       </div>
 

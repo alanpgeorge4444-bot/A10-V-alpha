@@ -35,9 +35,10 @@ export const DevConnectionPanel: React.FC = () => {
         authenticated: !!sessionData?.session,
       };
     },
-    retry: 1,
-    staleTime: 5000,
+    enabled: import.meta.env.DEV && isOpen,
   });
+
+  if (!import.meta.env.DEV) return null;
 
   return (
     <div className="bg-slate-950/90 border border-slate-900 rounded-2xl shadow-xl overflow-hidden transition-all duration-300">

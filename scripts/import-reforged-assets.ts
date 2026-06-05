@@ -262,6 +262,8 @@ async function importAssets() {
     tsContent += `    collection: '${c.collection}',\n`;
     tsContent += `    limited: ${c.limited},\n`;
     tsContent += `    release_type: '${c.release_type}' as any,\n`;
+    tsContent += `    attackingPower: ${c.attack},\n`;
+    tsContent += `    defendingPower: ${c.defence},\n`;
     tsContent += `    created_at: new Date().toISOString(),\n`;
     tsContent += `    updated_at: new Date().toISOString(),\n`;
     tsContent += `  },\n`;

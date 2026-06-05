@@ -43,19 +43,24 @@ ALTER TABLE public.battle_shields ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.battle_logs ENABLE ROW LEVEL SECURITY;
 
 -- Battle Records RLS
+DROP POLICY IF EXISTS "Allow public read access to battle records" ON public.battle_records;
 CREATE POLICY "Allow public read access to battle records" ON public.battle_records
   FOR SELECT TO authenticated USING (auth.uid() = attacker_id OR auth.uid() = defender_id);
 
+DROP POLICY IF EXISTS "Allow authenticated insert of battle records" ON public.battle_records;
 CREATE POLICY "Allow authenticated insert of battle records" ON public.battle_records
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = attacker_id);
 
 -- Battle Shields RLS
+DROP POLICY IF EXISTS "Allow public read access to battle shields" ON public.battle_shields;
 CREATE POLICY "Allow public read access to battle shields" ON public.battle_shields
   FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "Allow authenticated modification of battle shields" ON public.battle_shields;
 CREATE POLICY "Allow authenticated modification of battle shields" ON public.battle_shields
   FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- Battle Logs RLS
+DROP POLICY IF EXISTS "Allow authenticated read of battle logs" ON public.battle_logs;
 CREATE POLICY "Allow authenticated read of battle logs" ON public.battle_logs
   FOR SELECT TO authenticated USING (true);

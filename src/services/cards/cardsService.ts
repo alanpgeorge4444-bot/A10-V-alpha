@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { safeServiceCall } from '@/utils/errorHandling';
 import type { ApiResponse } from '@/utils/errorHandling';
 import type { Card, UserCard } from '@/types';
+import { authService } from '../auth/authService';
 
 import { MOCK_CARDS, MOCK_USER_CARDS } from './mockCardsData';
 import { normalizeCard } from './cardSchemaService';
@@ -40,7 +41,7 @@ export const cardsService = {
       const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
                     (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
 
-      const isMockSession = localStorage.getItem('a10-mock-session') === 'true';
+      const isMockSession = authService.isMockSession();
       const mockCards = isMockSession ? getMockCardsPool() : MOCK_CARDS;
       const staticCardsNormalized = mockCards.map(normalizeCard);
       if (isDev) {
@@ -114,7 +115,7 @@ export const cardsService = {
    */
   fetchUserCards: (userId: string): Promise<ApiResponse<UserCard[]>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000') {
+      if (authService.isMockSession() || userId === '00000000-0000-0000-0000-000000000000') {
         return MOCK_USER_CARDS.map((uc) => ({
           ...uc,
           card: uc.card ? normalizeCard(uc.card) : undefined,
@@ -143,25 +144,36 @@ export const cardsService = {
   /**
    * Triggers a card gacha pack draw (calls secure database RPC routine)
    */
-  drawCard: (userId: string, bannerType: 'standard' | 'legend'): Promise<ApiResponse<any>> => {
+  drawCard: (userId: string, bannerType: 'standard' | 'legend' | 'gold_rush'): Promise<ApiResponse<any>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000') {
+      if (authService.isMockSession() || userId === '00000000-0000-0000-0000-000000000000') {
         const roll = Math.random();
-        let selectedRarity: 'bronze' | 'silver' | 'gold' | 'black' = 'bronze';
+        let selectedRarity: 'bronze' | 'silver' | 'gold' | 'black' | 'legend' = 'bronze';
         
-        // Probabilities:
-        // Bronze: 40% (0.00 <= roll < 0.40)
-        // Silver: 40% (0.40 <= roll < 0.80)
-        // Gold:   18% (0.80 <= roll < 0.98)
-        // Black:  2%  (0.98 <= roll < 1.00)
-        if (roll < 0.40) {
-          selectedRarity = 'bronze';
-        } else if (roll < 0.80) {
-          selectedRarity = 'silver';
-        } else if (roll < 0.98) {
-          selectedRarity = 'gold';
+        if (bannerType === 'gold_rush') {
+          // Gold and higher cards only: Gold (70%), Black (25%), Legend (5%)
+          if (roll < 0.70) {
+            selectedRarity = 'gold';
+          } else if (roll < 0.95) {
+            selectedRarity = 'black';
+          } else {
+            selectedRarity = 'legend';
+          }
         } else {
-          selectedRarity = 'black';
+          // Probabilities:
+          // Bronze: 40% (0.00 <= roll < 0.40)
+          // Silver: 40% (0.40 <= roll < 0.80)
+          // Gold:   18% (0.80 <= roll < 0.98)
+          // Black:  2%  (0.98 <= roll < 1.00)
+          if (roll < 0.40) {
+            selectedRarity = 'bronze';
+          } else if (roll < 0.80) {
+            selectedRarity = 'silver';
+          } else if (roll < 0.98) {
+            selectedRarity = 'gold';
+          } else {
+            selectedRarity = 'black';
+          }
         }
 
         // DEV-only probability diagnostics logging
@@ -170,7 +182,7 @@ export const cardsService = {
         if (isDev) {
           console.log('[cardsService] Selected rarity:', selectedRarity);
           console.log('[cardsService] Random roll:', roll);
-          console.log('[cardsService] Weighted probability result:', selectedRarity === 'bronze' ? '40%' : selectedRarity === 'silver' ? '40%' : selectedRarity === 'gold' ? '18%' : '2%');
+          console.log('[cardsService] Banner:', bannerType);
         }
 
         // Fetch hybrid pool
@@ -184,11 +196,11 @@ export const cardsService = {
         }
 
         // Filter out inactive, hidden, standard-restricted, or event-only cards
+        // For gold_rush, allow event-only or standard cards, but filter out lower rarities
         const eligiblePool = cardsResponse.data.filter(c => 
           c.is_active !== false &&
           c.hidden_from_recruit !== true &&
-          c.available_in_standard_pool !== false &&
-          c.event_only !== true
+          (bannerType === 'gold_rush' || (c.available_in_standard_pool !== false && c.event_only !== true))
         );
 
         if (isDev) {
@@ -196,17 +208,17 @@ export const cardsService = {
           if (excludedCount > 0) {
             console.log('[DEV-DIAGNOSTIC] Card excluded from recruit pool');
           }
-          const hasEventOnly = cardsResponse.data.some(c => c.event_only === true);
-          if (hasEventOnly) {
-            console.log('[DEV-DIAGNOSTIC] Event-only card reserved');
-          }
         }
 
         let eligible = eligiblePool.filter(c => c.rarity === selectedRarity);
         if (eligible.length === 0) {
-          eligible = eligiblePool.filter(c => ['bronze', 'silver', 'gold', 'black'].includes(c.rarity));
+          if (bannerType === 'gold_rush') {
+            eligible = eligiblePool.filter(c => ['gold', 'black', 'legend'].includes(c.rarity));
+          } else {
+            eligible = eligiblePool.filter(c => ['bronze', 'silver', 'gold', 'black'].includes(c.rarity));
+          }
           if (eligible.length === 0) {
-            eligible = eligiblePool.filter(c => c.rarity !== 'legend');
+            eligible = eligiblePool.filter(c => c.rarity !== 'white');
           }
         }
 
@@ -232,11 +244,11 @@ export const cardsService = {
         p_banner: bannerType,
       });
       if (error) throw error;
-      const userCard = data as any;
-      if (userCard && userCard.card) {
-        userCard.card = normalizeCard(userCard.card);
+      const result = data as any;
+      if (result && result.user_card && result.user_card.card) {
+        result.user_card.card = normalizeCard(result.user_card.card);
       }
-      return userCard;
+      return result;
     });
   },
 
@@ -245,7 +257,7 @@ export const cardsService = {
    */
   updateUserCard: (userCardId: string, updates: Partial<UserCard>): Promise<ApiResponse<UserCard>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true') {
+      if (authService.isMockSession()) {
         const index = MOCK_USER_CARDS.findIndex((uc) => uc.id === userCardId);
         if (index !== -1) {
           const updated = { ...MOCK_USER_CARDS[index], ...updates };
@@ -259,17 +271,68 @@ export const cardsService = {
       if (updates.locked !== undefined) dbUpdates.locked = updates.locked;
 
       const { data, error } = await supabase
-        .from('user_cards')
-        .update(dbUpdates)
-        .eq('id', userCardId)
-        .select('*, card:cards(*)')
-        .single();
+          .from('user_cards')
+          .update(dbUpdates)
+          .eq('id', userCardId)
+          .select('*, card:cards(*)')
+          .single();
       if (error) throw error;
       const userCard = data as any;
       if (userCard && userCard.card) {
         userCard.card = normalizeCard(userCard.card);
       }
       return userCard as UserCard;
+    });
+  },
+
+  /**
+   * Releases an owned user card instance for credits
+   */
+  releaseUserCard: (userCardId: string, userId: string, rarity: string): Promise<ApiResponse<{ success: boolean; credits_granted: number; updated_credits: number }>> => {
+    return safeServiceCall(async () => {
+      const isMockSession = authService.isMockSession() || userId === '00000000-0000-0000-0000-000000000000';
+      
+      let creditsGranted = 0;
+      switch (rarity.toLowerCase()) {
+        case 'white': creditsGranted = 50; break;
+        case 'bronze': creditsGranted = 75; break;
+        case 'silver': creditsGranted = 100; break;
+        case 'gold': creditsGranted = 150; break;
+        case 'black': creditsGranted = 200; break;
+        case 'legend': creditsGranted = 300; break;
+        default: creditsGranted = 0;
+      }
+
+      if (isMockSession) {
+        const index = MOCK_USER_CARDS.findIndex((uc) => uc.id === userCardId);
+        if (index === -1) {
+          throw new Error('Mock user card not found.');
+        }
+
+        // Delete from mock user cards collection (only this entity, leaving duplicates)
+        MOCK_USER_CARDS.splice(index, 1);
+
+        // Fetch user store and increment credits locally
+        const { useUserStore } = await import('@/stores/useUserStore');
+        const profile = useUserStore.getState().profile;
+        let newCredits = 0;
+        if (profile) {
+          newCredits = profile.drawCredits + creditsGranted;
+          await useUserStore.getState().updateProfile({ drawCredits: newCredits });
+        }
+
+        return {
+          success: true,
+          credits_granted: creditsGranted,
+          updated_credits: newCredits
+        };
+      }
+
+      const { data, error } = await supabase.rpc('release_user_card', {
+        p_user_card_id: userCardId,
+      });
+      if (error) throw error;
+      return data as { success: boolean; credits_granted: number; updated_credits: number };
     });
   },
 
@@ -294,7 +357,7 @@ export const cardsService = {
       }
             const card = eligible[Math.floor(Math.random() * eligible.length)];
 
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000') {
+      if (authService.isMockSession() || userId === '00000000-0000-0000-0000-000000000000') {
         const newCard: UserCard = {
           id: `mock-reward-${Math.random().toString(36).substring(2, 11)}`,
           user_id: userId,
@@ -334,7 +397,7 @@ export const cardsService = {
    * Scalable: filters from the full card pool by rarity === 'white',
    * so adding more White cards automatically expands the pool.
    */
-  drawStarterCard: (userId: string): Promise<ApiResponse<UserCard>> => {
+  drawStarterCard: (userId: string): Promise<ApiResponse<any>> => {
     return safeServiceCall(async () => {
       // 1. Fetch full card pool (cached in mock mode)
       const cardsResponse = await cardsService.fetchCards();
@@ -376,7 +439,7 @@ export const cardsService = {
       const card = whitePool[Math.floor(Math.random() * whitePool.length)];
 
       // 4. Mock session path
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000') {
+      if (authService.isMockSession() || userId === '00000000-0000-0000-0000-000000000000') {
         const newCard: UserCard = {
           id: `starter-${Math.random().toString(36).substring(2, 11)}`,
           user_id: userId,
@@ -395,11 +458,10 @@ export const cardsService = {
 
       if (error) throw error;
       const result = data as any;
-      const userCard = result.user_card as UserCard;
-      if (userCard && userCard.card) {
-        userCard.card = normalizeCard(userCard.card);
+      if (result && result.user_card && result.user_card.card) {
+        result.user_card.card = normalizeCard(result.user_card.card);
       }
-      return userCard;
+      return result;
     });
   },
 
@@ -422,7 +484,7 @@ export const cardsService = {
         console.log('[DEV-DIAGNOSTIC] Card payload normalized', normalized);
       }
 
-      if (localStorage.getItem('a10-mock-session') === 'true') {
+      if (authService.isMockSession()) {
         // Save to localStorage overrides
         try {
           const overridesStr = localStorage.getItem('a10-mock-cards-override') || '[]';
@@ -489,7 +551,7 @@ export const cardsService = {
       const isDev = (typeof (globalThis as any).process !== 'undefined' && (globalThis as any).process.env?.NODE_ENV === 'development') || 
                     (typeof import.meta !== 'undefined' && import.meta.env?.DEV);
 
-      if (localStorage.getItem('a10-mock-session') === 'true') {
+      if (authService.isMockSession()) {
         const mockPool = getMockCardsPool();
         const index = mockPool.findIndex((c) => c.slug === slug);
         if (index === -1) {

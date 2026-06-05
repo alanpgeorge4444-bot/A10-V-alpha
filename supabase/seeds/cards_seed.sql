@@ -1,2 +1,145 @@
--- seeds/cards_seed.sql
--- Seed starter cards (Empty for Production fresh-start)
+-- Seed starter cards from Reforged assets for A10
+INSERT INTO public.cards (id, slug, name, rarity, power, position, image_path, sound_path, collection, limited, release_type)
+VALUES
+  (
+    '00000000-0000-0000-0000-000000000001',
+    'georgekutty_white',
+    'Georgekutty',
+    'white'::public.rarity_type,
+    50,
+    'cb'::public.position_type,
+    '/assets/cards/georgekutty.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-000000000002',
+    'chaandhupottu_white',
+    'Chaandhupottu',
+    'white'::public.rarity_type,
+    38,
+    'cf'::public.position_type,
+    '/assets/cards/chaandhupottu.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-063152017670',
+    'ajin_silver',
+    'Ajin',
+    'silver'::public.rarity_type,
+    69,
+    'cmf'::public.position_type,
+    '/assets/cards/ajin.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-513636881468',
+    'alan_silver',
+    'Alan',
+    'silver'::public.rarity_type,
+    70,
+    'cmf'::public.position_type,
+    '/assets/cards/alan.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-991574219661',
+    'vijayan_silver',
+    'Vijayan',
+    'silver'::public.rarity_type,
+    67,
+    'cmf'::public.position_type,
+    '/assets/cards/vijayan.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-937553114565',
+    'daasan_silver',
+    'Daasan',
+    'silver'::public.rarity_type,
+    68,
+    'cmf'::public.position_type,
+    '/assets/cards/daasan.webp',
+    '',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-000000000003',
+    'vasu_annan_gold',
+    'Vasu annan',
+    'gold'::public.rarity_type,
+    75,
+    'cmf'::public.position_type,
+    '/assets/cards/vasu_annan.webp',
+    '/assets/sounds/vasu_annan.mp3',
+    'Standard Collection',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-000000000004',
+    'rajamanikyam_black',
+    'Rajamanikyam',
+    'black'::public.rarity_type,
+    85,
+    'cmf'::public.position_type,
+    '/assets/cards/rajamanikyam.webp',
+    '/assets/sounds/rajamanikyam.mp3',
+    'Superstars',
+    false,
+    'standard'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-000000000005',
+    'aadu_thoma_legend',
+    'Aadu thoma',
+    'legend'::public.rarity_type,
+    89,
+    'cmf'::public.position_type,
+    '/assets/cards/aadu_thoma.webp',
+    '',
+    'Superstars',
+    true,
+    'limited'::public.release_type
+  ),
+  (
+    '00000000-0000-0000-0000-000000000006',
+    'bilal_legend',
+    'Bilal',
+    'legend'::public.rarity_type,
+    89,
+    'cmf'::public.position_type,
+    '/assets/cards/bilal.webp',
+    '',
+    'Superstars',
+    true,
+    'limited'::public.release_type
+  )
+ON CONFLICT (slug) DO UPDATE
+SET
+  name = EXCLUDED.name,
+  rarity = EXCLUDED.rarity,
+  power = EXCLUDED.power,
+  position = EXCLUDED.position,
+  image_path = EXCLUDED.image_path,
+  sound_path = EXCLUDED.sound_path,
+  collection = EXCLUDED.collection,
+  limited = EXCLUDED.limited,
+  release_type = EXCLUDED.release_type,
+  updated_at = NOW();

@@ -3,6 +3,7 @@ import { safeServiceCall } from '@/utils/errorHandling';
 import type { ApiResponse } from '@/utils/errorHandling';
 import type { Squad } from '@/types';
 import type { Database } from '@/types/database';
+import { authService } from '../auth/authService';
 
 type SquadUpdate = Database['public']['Tables']['squads']['Update'];
 
@@ -52,7 +53,7 @@ export const squadsService = {
    */
   fetchSquad: (userId: string): Promise<ApiResponse<Squad | null>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000') {
+      if (authService.isMockSession() || userId === '00000000-0000-0000-0000-000000000000') {
         return getMockSquad();
       }
       try {
@@ -139,7 +140,7 @@ export const squadsService = {
    */
   saveSquad: (squadId: string, updates: SquadUpdate): Promise<ApiResponse<Squad>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || squadId === '00000000-0000-0000-0000-000000000000') {
+      if (authService.isMockSession() || squadId === '00000000-0000-0000-0000-000000000000') {
         return saveMockSquad(updates);
       }
       try {

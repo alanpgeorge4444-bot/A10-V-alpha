@@ -3,11 +3,12 @@ import { useUiStore } from '@/stores/useUiStore';
 import { BallCard } from '../ball/BallCard';
 import { Award, Sparkles } from 'lucide-react';
 import { audioManager } from '@/utils/audioManager';
+import { lockScroll, unlockScroll } from '@/utils/scrollLock';
 
 export const LevelUpOverlay: React.FC = () => {
-  const { levelUpAnimationData, setLevelUpAnimationData } = useUiStore();
+  const { levelUpAnimationData, setLevelUpAnimationData, activeOverlay } = useUiStore();
 
-  if (!levelUpAnimationData) return null;
+  if (!levelUpAnimationData || activeOverlay !== 'levelup') return null;
 
   const { oldLevel, newLevel, rewards, rewardCard } = levelUpAnimationData;
 
@@ -21,20 +22,9 @@ export const LevelUpOverlay: React.FC = () => {
   }, [rewardCard]);
 
   React.useEffect(() => {
-    const scrollContainer = document.querySelector('[data-page-scroll="true"]');
-    if (!scrollContainer || !(scrollContainer instanceof HTMLElement)) return;
-
-    const originalScrollTop = scrollContainer.scrollTop;
-    const originalOverflow = scrollContainer.style.overflow;
-
-    // Lock background scrolling
-    scrollContainer.style.overflow = 'hidden';
-    scrollContainer.scrollTop = originalScrollTop;
-
+    lockScroll();
     return () => {
-      // Restore background scroll state
-      scrollContainer.style.overflow = originalOverflow;
-      scrollContainer.scrollTop = originalScrollTop;
+      unlockScroll();
     };
   }, []);
 

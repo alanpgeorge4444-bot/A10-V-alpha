@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import type { UserProfile } from '@/types';
+import { lockScroll, unlockScroll } from '@/utils/scrollLock';
 
 import { validateDisplayName, validateBio } from '@/utils/profileValidator';
 import { validateProfileUsername, normalizeUsername } from '@/utils/validators';
@@ -24,6 +25,16 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
 
   const [isSaving, setIsSaving] = React.useState(false);
   const [errors, setErrors] = React.useState<{ displayName?: string; bio?: string; username?: string }>({});
+
+  // Synchronize scroll locking when sheet opens/closes
+  React.useEffect(() => {
+    if (isOpen) {
+      lockScroll();
+      return () => {
+        unlockScroll();
+      };
+    }
+  }, [isOpen]);
 
   // Synchronize initial state when sheet opens
   React.useEffect(() => {
@@ -81,7 +92,7 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center select-none">
+    <div className="absolute inset-0 z-50 flex items-end justify-center select-none">
       {/* Backdrop overlay */}
       <div 
         className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity" 

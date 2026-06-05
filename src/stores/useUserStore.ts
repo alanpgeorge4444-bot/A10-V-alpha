@@ -53,6 +53,23 @@ interface UserState {
   updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
 }
 
+let profileUpdateQueue = Promise.resolve<any>(null);
+
+const queueProfileUpdate = (userId: string, updates: Partial<UserProfile>, updatedProfile: UserProfile) => {
+  const isMock = (import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') || userId === '00000000-0000-0000-0000-000000000000';
+  if (isMock) {
+    saveMockProfile(updatedProfile);
+    return;
+  }
+  profileUpdateQueue = profileUpdateQueue.then(async () => {
+    try {
+      await profileService.updateProfile(userId, updates);
+    } catch (err) {
+      console.error('[UserStore] Queued profile update failed:', err);
+    }
+  });
+};
+
 export const useUserStore = create<UserState>((set, get) => ({
   profile: null, // Start with no active profile (loaded dynamically upon sign-in/hydration)
   isLoading: false,
@@ -83,11 +100,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
     }
 
-    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
-      saveMockProfile(updatedProfile);
-    } else {
-      profileService.updateProfile(state.profile.id, { drawCredits: newCredits });
-    }
+    queueProfileUpdate(state.profile.id, { drawCredits: newCredits }, updatedProfile);
     return true;
   },
   addCredits: (amount) => {
@@ -104,11 +117,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
     }
 
-    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
-      saveMockProfile(updatedProfile);
-    } else {
-      profileService.updateProfile(state.profile.id, { drawCredits: newCredits });
-    }
+    queueProfileUpdate(state.profile.id, { drawCredits: newCredits }, updatedProfile);
   },
   deductTickets: (amount) => {
     const state = get();
@@ -126,11 +135,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
     }
 
-    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
-      saveMockProfile(updatedProfile);
-    } else {
-      profileService.updateProfile(state.profile.id, { rewardTickets: newTickets });
-    }
+    queueProfileUpdate(state.profile.id, { rewardTickets: newTickets }, updatedProfile);
     return true;
   },
   addTickets: (amount) => {
@@ -147,18 +152,14 @@ export const useUserStore = create<UserState>((set, get) => ({
       console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
     }
 
-    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
-      saveMockProfile(updatedProfile);
-    } else {
-      profileService.updateProfile(state.profile.id, { rewardTickets: newTickets });
-    }
+    queueProfileUpdate(state.profile.id, { rewardTickets: newTickets }, updatedProfile);
   },
   addXp: async (amount: number) => {
-    const state = get();
-    if (!state.profile) return;
+    const initialProfile = get().profile;
+    if (!initialProfile) return;
 
-    let currentXp = state.profile.xp + amount;
-    let currentLevel = state.profile.level;
+    let currentXp = initialProfile.xp + amount;
+    let currentLevel = initialProfile.level;
     let leveledUp = false;
     const rewardLabels: string[] = [];
     let rewardCard: UserCard | null = null;
@@ -177,10 +178,10 @@ export const useUserStore = create<UserState>((set, get) => ({
     }
 
     // Calculate new draw credits and tickets based on rewards
-    let newCredits = state.profile.drawCredits;
-    let newTickets = state.profile.rewardTickets ?? 0;
+    let newCredits = initialProfile.drawCredits;
+    let newTickets = initialProfile.rewardTickets ?? 0;
 
-    for (let lvl = state.profile.level + 1; lvl <= currentLevel; lvl++) {
+    for (let lvl = initialProfile.level + 1; lvl <= currentLevel; lvl++) {
       const reward = getLevelUpReward(lvl);
       if (reward) {
         if (reward.rewardType === 'credits') {
@@ -190,7 +191,7 @@ export const useUserStore = create<UserState>((set, get) => ({
         } else if (reward.rewardType === 'gold_card') {
           try {
             // Draw a Gold card from database
-            const response = await cardsService.addCardOfRarity(state.profile.id, 'gold');
+            const response = await cardsService.addCardOfRarity(initialProfile.id, 'gold');
             if (!response.error && response.data) {
               rewardCard = response.data;
             }
@@ -201,8 +202,12 @@ export const useUserStore = create<UserState>((set, get) => ({
       }
     }
 
+    // Re-read profile at the moment of commit to prevent overwriting parallel updates (e.g. mission progress)
+    const currentProfile = get().profile;
+    if (!currentProfile) return;
+
     const updatedProfile = {
-      ...state.profile,
+      ...currentProfile,
       xp: currentXp,
       level: currentLevel,
       drawCredits: newCredits,
@@ -213,17 +218,16 @@ export const useUserStore = create<UserState>((set, get) => ({
     set({ profile: updatedProfile });
 
     // Persist profile
-    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
-      saveMockProfile(updatedProfile);
-    } else {
-      // Supabase update
-      await profileService.updateProfile(state.profile.id, {
+    queueProfileUpdate(
+      currentProfile.id,
+      {
         xp: currentXp,
         level: currentLevel,
         drawCredits: newCredits,
         rewardTickets: newTickets,
-      });
-    }
+      },
+      updatedProfile
+    );
 
     // Trigger UI notification toast for XP earned
     useUiStore.getState().showNotification('info', `+${amount} XP Earned`, {
@@ -234,7 +238,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     // Trigger level up screen overlay
     if (leveledUp) {
       useUiStore.getState().setLevelUpAnimationData({
-        oldLevel: state.profile.level,
+        oldLevel: initialProfile.level,
         newLevel: currentLevel,
         rewards: rewardLabels,
         rewardCard: rewardCard ? (rewardCard.card || rewardCard) : null,
@@ -249,7 +253,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     const state = get();
     if (!state.profile || !state.profile.referredById) return;
 
-    if (localStorage.getItem('a10_referral_verified_sent') === 'true') {
+    if (localStorage.getItem('a10_referral_verified_sent') === 'true' || localStorage.getItem('a10_referral_verification_in_progress') === 'true') {
       return;
     }
 
@@ -264,6 +268,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       .every((m) => m.completed);
 
     if (level >= 2 && collectionCount >= 3 && starterMissionsCompleted) {
+      localStorage.setItem('a10_referral_verification_in_progress', 'true');
       try {
         const { referralsService } = await import('@/services/referrals/referralsService');
         const response = await referralsService.verifyReferral(state.profile.id);
@@ -276,6 +281,8 @@ export const useUserStore = create<UserState>((set, get) => ({
         }
       } catch (e) {
         console.error('Failed to verify referral:', e);
+      } finally {
+        localStorage.removeItem('a10_referral_verification_in_progress');
       }
     }
   },
@@ -293,10 +300,6 @@ export const useUserStore = create<UserState>((set, get) => ({
       console.log('[DEV-DIAGNOSTIC] Local cache synchronization started');
     }
 
-    if (localStorage.getItem('a10-mock-session') === 'true' || state.profile.id === '00000000-0000-0000-0000-000000000000') {
-      saveMockProfile(updatedProfile);
-    } else {
-      await profileService.updateProfile(state.profile.id, updates);
-    }
+    queueProfileUpdate(state.profile.id, updates, updatedProfile);
   },
 }));

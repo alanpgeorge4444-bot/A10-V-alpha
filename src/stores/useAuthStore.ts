@@ -20,6 +20,8 @@ interface AuthState {
   initializeAuth: () => () => void;
 }
 
+let inFlightProfileFetchUserId: string | null = null;
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false, // Default to false until verification is complete
   userId: null,
@@ -76,6 +78,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           
           logger.info('AUTH', `Session recovered on start. User: ${userId}`);
 
+          if (inFlightProfileFetchUserId === userId) {
+            logger.info('AUTH', `Profile fetch already in progress for user ${userId}. Skipping duplicate.`);
+            return;
+          }
+          inFlightProfileFetchUserId = userId;
+
           // Sync database profile
           if (import.meta.env.DEV) {
             console.log('[DEV-DIAGNOSTIC] Profile hydration started');
@@ -83,6 +91,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           useUserStore.getState().setLoading(true);
           const profileRes = await authService.getUserProfile(userId);
           useUserStore.getState().setLoading(false);
+          inFlightProfileFetchUserId = null;
 
           if (profileRes.success && profileRes.data) {
             useUserStore.getState().setProfile(profileRes.data);
@@ -103,6 +112,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           }
         }
       } catch (err) {
+        inFlightProfileFetchUserId = null;
         logger.error('AUTH', 'Initial session restoration check failed:', err);
       }
 
@@ -133,6 +143,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           return;
         }
 
+        if (inFlightProfileFetchUserId === userId) {
+          logger.info('AUTH', `Profile fetch already in-flight for user ${userId}. Skipping duplicate subscription call.`);
+          return;
+        }
+        inFlightProfileFetchUserId = userId;
+
         logger.info('AUTH', `Auth subscription triggered sign-in. User: ${userId}`);
         
         if (import.meta.env.DEV) {
@@ -141,6 +157,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         useUserStore.getState().setLoading(true);
         const profileRes = await authService.getUserProfile(userId);
         useUserStore.getState().setLoading(false);
+        inFlightProfileFetchUserId = null;
 
         if (profileRes.success && profileRes.data) {
           useUserStore.getState().setProfile(profileRes.data);
@@ -161,6 +178,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           authService.signOut();
         }
       } else {
+        inFlightProfileFetchUserId = null;
         if (currentState.isAuthenticated) {
           logger.info('AUTH', 'Auth subscription triggered sign-out.');
           useUserStore.getState().setProfile(null);

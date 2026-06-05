@@ -3,7 +3,7 @@ import { PageContainer } from '../../components/layout/AppLayout';
 import { useUserStore } from '../../stores/useUserStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { useAuthStore } from '../../stores/useAuthStore';
-import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
+import { useReferrals } from '@/hooks/useReferrals';
 import { useUserCards } from '@/hooks/useUserCards';
 import { ProfileHeader } from '@/components/profile/ProfileHeader';
 import { ManagerProgressCard } from '@/components/profile/ManagerProgressCard';
@@ -11,24 +11,37 @@ import { InviteProgressPanel } from '@/components/profile/InviteProgressPanel';
 import { ProfileStatsGrid } from '@/components/profile/ProfileStatsGrid';
 import { ProfileEditSheet } from '@/components/profile/ProfileEditSheet';
 import { BallCard } from '@/components/ball/BallCard';
-import { Volume2, HelpCircle } from 'lucide-react';
+import { Volume2, HelpCircle, Gift, ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useProgressionStore } from '@/stores/useProgressionStore';
+import { audioManager } from '@/utils/audioManager';
 import type { UserProfile } from '@/types';
 
 const ProfilePage: React.FC = () => {
   const profile = useUserStore((state) => state.profile);
+  const updateProfile = useUserStore((state) => state.updateProfile);
   const showToast = useUiStore((state) => state.showToast);
   const logout = useAuthStore((state) => state.logout);
+  const navigate = useNavigate();
+  
+  const { streakCount, checkDailyStatus } = useProgressionStore();
+  const status = checkDailyStatus();
+
+  const handleNavigateToDailyRewards = () => {
+    if (import.meta.env.DEV) {
+      console.log('[DEV-DIAGNOSTIC] Reward route navigation triggered');
+    }
+    navigate('/daily-rewards');
+  };
   
   const [isEditOpen, setIsEditOpen] = React.useState(false);
   const [isSelectorOpen, setIsSelectorOpen] = React.useState(false);
   const [isPlayingShout, setIsPlayingShout] = React.useState<string | null>(null);
 
-  // React Query Profile Sync
-  const { data: dbProfile } = useProfile(profile?.id || null);
-  const activeProfile = dbProfile || profile;
+  const activeProfile = profile;
 
-  // React Query mutation
-  const updateProfileMutation = useUpdateProfile();
+  // Load user referrals for stats and invites ladders
+  const { data: invites = [], refetch: refetchReferrals } = useReferrals(activeProfile?.id);
 
   // Load user inventory for favorite showcase
   const { data: userCards = [] } = useUserCards(activeProfile?.id);
@@ -44,38 +57,33 @@ const ProfilePage: React.FC = () => {
 
   const handleSaveProfile = async (updates: Partial<UserProfile>) => {
     if (activeProfile?.id) {
-      await updateProfileMutation.mutateAsync({
-        userId: activeProfile.id,
-        updates,
-      });
+      try {
+        await updateProfile(updates);
+        showToast('Manager profile updated successfully!', 'success');
+      } catch (err: any) {
+        showToast(err.message || 'Error updating profile settings.', 'error');
+      }
     }
   };
 
   const handleSetFavorite = async (cardId: string | null) => {
     if (activeProfile?.id) {
-      await updateProfileMutation.mutateAsync({
-        userId: activeProfile.id,
-        updates: { favoriteCardId: cardId },
-      });
-      setIsSelectorOpen(false);
-      showToast('Showcased favorite Ball updated!', 'success');
+      try {
+        await updateProfile({ favoriteCardId: cardId });
+        setIsSelectorOpen(false);
+        showToast('Showcased favorite Ball updated!', 'success');
+      } catch (err: any) {
+        showToast(err.message || 'Error updating showcased favorite Ball.', 'error');
+      }
     }
   };
 
   const triggerShout = (cardName: string, soundPath: string) => {
-    if (isPlayingShout) return;
+    if (isPlayingShout || !soundPath) return;
     setIsPlayingShout(cardName);
     
-    // Play HTML5 sound effect mock
-    try {
-      const audio = new Audio(soundPath);
-      audio.volume = 0.5;
-      audio.play().catch(() => {
-        // Fallback silently if browser blocks autoplay
-      });
-    } catch (e) {
-      // Fallback
-    }
+    // Play audio using global audio manager
+    audioManager.play(soundPath, 0.5).catch(() => {});
 
     showToast(`🔊 "${cardName.toUpperCase()}!!!" Shout Triggered!`, 'success');
     setTimeout(() => {
@@ -104,6 +112,35 @@ const ProfilePage: React.FC = () => {
             onEditClick={() => setIsEditOpen(true)}
           />
 
+          {/* Daily Reward Check-in Entry */}
+          <button
+            onClick={handleNavigateToDailyRewards}
+            className={`w-full py-3.5 px-4 rounded-2xl border flex items-center justify-between gap-3 transition-all hover:border-slate-800/80 active:scale-[0.98] cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 select-none ${
+              status.canClaim 
+                ? 'bg-emerald-950/20 border-emerald-500/50 hover:border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.08)] animate-pulse' 
+                : 'bg-slate-950/40 border-slate-900/60'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Gift className={`w-5 h-5 ${status.canClaim ? 'text-emerald-400' : 'text-slate-500'}`} />
+              <div className="flex flex-col items-start gap-0.5">
+                <span className="text-xs font-black text-white uppercase tracking-tight">Daily Habit Check-in</span>
+                <span className="text-[9.5px] font-mono text-emerald-450">Streak: {streakCount} Days</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {status.canClaim ? (
+                <span className="text-[8.5px] font-black uppercase bg-emerald-600/30 text-emerald-300 border border-emerald-500/35 px-2 py-0.5 rounded-full animate-bounce">
+                  Claim Reward
+                </span>
+              ) : (
+                <span className="text-[8.5px] font-bold text-slate-500 uppercase">
+                  Streak Logged
+                </span>
+              )}
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+            </div>
+          </button>
 
           {/* Manager Progress Section */}
           <ManagerProgressCard profile={activeProfile} />
@@ -237,14 +274,14 @@ const ProfilePage: React.FC = () => {
 
           {/* Stats Dashboard Grid */}
           <section className="flex flex-col gap-3">
-            <h2 className="text-xs font-black tracking-wider text-slate-350 uppercase px-1">
+            <h2 className="text-xs font-black tracking-wider text-slate-355 uppercase px-1">
               Match Records & Collections
             </h2>
-            <ProfileStatsGrid profile={activeProfile} />
+            <ProfileStatsGrid profile={activeProfile} invites={invites} />
           </section>
 
           {/* Club Invites Progression Section */}
-          <InviteProgressPanel profile={activeProfile} />
+          <InviteProgressPanel profile={activeProfile} invites={invites} refetchInvites={refetchReferrals} />
 
           {/* Log Out Action */}
           <button

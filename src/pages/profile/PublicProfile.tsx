@@ -10,6 +10,7 @@ import { SquadPowerCard } from '@/components/profile/SquadPowerCard';
 import { ProfileStatsGrid } from '@/components/profile/ProfileStatsGrid';
 import { BallCard } from '@/components/ball/BallCard';
 import { Volume2, ShieldAlert, Users, Swords, ArrowLeft } from 'lucide-react';
+import { audioManager } from '@/utils/audioManager';
 
 export const PublicProfile: React.FC = () => {
   const { username } = useParams<{ username: string }>();
@@ -33,16 +34,10 @@ export const PublicProfile: React.FC = () => {
     if (isPlayingShout) return;
     setIsPlayingShout(cardName);
     
-    // Play HTML5 sound effect mock
-    try {
-      const audio = new Audio(soundPath);
-      audio.volume = 0.5;
-      audio.play().catch(() => {
-        // Fallback silently if blocked
-      });
-    } catch (e) {
-      // Fallback
-    }
+    // Play sound via audioManager singleton
+    audioManager.play(soundPath, 0.5).catch(() => {
+      // Fallback silently if blocked
+    });
 
     showToast(`🔊 "${cardName.toUpperCase()}!!!" Shout Triggered!`, 'success');
     setTimeout(() => {

@@ -5,6 +5,7 @@ import { useUiStore } from '../../stores/useUiStore';
 import { useUserStore } from '../../stores/useUserStore';
 import { useSquad } from '../../hooks/useSquad';
 import { useUserCards, useUpdateUserCard } from '../../hooks/useUserCards';
+import { lockScroll, unlockScroll } from '@/utils/scrollLock';
 import { validateSquadAssignment, isBallIdentityAlreadyUsed } from '../../utils/squadValidator';
 import { BallImage } from '../../components/ball/BallImage';
 import type { Squad, UserCard } from '../../types';
@@ -70,6 +71,16 @@ const SquadPage: React.FC = () => {
   
   // Quick Swap source slot selection
   const [swapSourceSlot, setSwapSourceSlot] = useState<PositionSlot | null>(null);
+
+  // Lock background scroll when selector drawer is active
+  useEffect(() => {
+    if (activeSlot) {
+      lockScroll();
+      return () => {
+        unlockScroll();
+      };
+    }
+  }, [activeSlot]);
   
   const [selectorSearch, setSelectorSearch] = useState<string>('');
 
@@ -531,15 +542,15 @@ const SquadPage: React.FC = () => {
   const getRarityGlow = (rarity?: string) => {
     switch (rarity) {
       case 'legend':
-        return 'border-amber-500 bg-amber-955/30 text-amber-400 shadow-rarity-legend';
+        return 'border-amber-500 bg-amber-950/30 text-amber-400 shadow-rarity-legend';
       case 'black':
         return 'border-slate-600 bg-slate-900 text-slate-200 shadow-md';
       case 'gold':
-        return 'border-yellow-500 bg-yellow-955/25 text-yellow-400 shadow-rarity-gold';
+        return 'border-yellow-500 bg-yellow-950/25 text-yellow-400 shadow-rarity-gold';
       case 'silver':
         return 'border-slate-500 bg-slate-900/80 text-slate-300';
       case 'bronze':
-        return 'border-amber-800 bg-amber-955/20 text-amber-600';
+        return 'border-amber-800 bg-amber-950/20 text-amber-600';
       default:
         return 'border-slate-800 bg-slate-900/60 text-slate-400';
     }
@@ -650,7 +661,7 @@ const SquadPage: React.FC = () => {
               className={`absolute -top-6 left-1/2 -translate-x-1/2 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded shadow-lg animate-float-fade z-30 ${
                 chemChange.diff > 0
                   ? 'bg-emerald-950 border border-emerald-500 text-emerald-400'
-                  : 'bg-rose-955 border border-rose-500 text-rose-400'
+                  : 'bg-rose-950 border border-rose-500 text-rose-400'
               }`}
             >
               {chemChange.diff > 0 ? `+${chemChange.diff}` : chemChange.diff} Chem
@@ -708,7 +719,6 @@ const SquadPage: React.FC = () => {
                 return (
                   <div
                     key={slot.id}
-                    onClick={() => handleSlotClick(slot.id)}
                     className={`${
                       row.slots.length === 3
                         ? 'col-span-4'
@@ -718,12 +728,15 @@ const SquadPage: React.FC = () => {
                     } flex flex-col items-center justify-center`}
                   >
                     {/* Compact Interactive Slot Circle */}
-                    <div
-                      className={`relative w-[52px] h-[52px] rounded-full border-2 flex flex-col items-center justify-center active:scale-95 hover:scale-[1.03] transition-all duration-200 select-none shadow-md overflow-hidden ${
+                    <button
+                      type="button"
+                      onClick={() => handleSlotClick(slot.id)}
+                      aria-label={`${slot.label} slot. ${card ? `Occupied by ${card.name}, Power ${card.power}` : 'Empty position. Tap to assign a card.'}`}
+                      className={`relative w-[52px] h-[52px] rounded-full border-2 flex flex-col items-center justify-center active:scale-95 hover:scale-[1.03] transition-all duration-200 select-none shadow-md overflow-hidden outline-none ${
                         isSwapSource
                           ? 'ring-4 ring-cyan-400 ring-offset-2 ring-offset-slate-950 border-cyan-400 animate-pulse'
                           : isDrawerTarget
-                          ? 'ring-4 ring-yellow-400 ring-offset-2 ring-offset-slate-950 border-yellow-450 animate-pulse'
+                          ? 'ring-4 ring-yellow-400 ring-offset-2 ring-offset-slate-950 border-yellow-400 animate-pulse'
                           : getRarityGlow(card?.rarity)
                       }`}
                     >
@@ -735,14 +748,14 @@ const SquadPage: React.FC = () => {
                             rarity={card.rarity}
                             className="w-8 h-8 object-contain"
                           />
-                          <div className="absolute -top-0.5 -right-0.5 bg-slate-950 border border-slate-900 text-emerald-450 text-[9px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center font-mono">
+                          <div className="absolute -top-0.5 -right-0.5 bg-slate-950 border border-slate-900 text-emerald-400 text-[9px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center font-mono">
                             {card.power}
                           </div>
                         </>
                       ) : (
                         <Plus className="w-4.5 h-4.5 text-slate-500 opacity-60" />
                       )}
-                    </div>
+                    </button>
                     
                     {/* Player/Slot Label */}
                     <span className="text-[9px] font-black text-white mt-1 truncate max-w-[65px] text-center">
@@ -832,7 +845,7 @@ const SquadPage: React.FC = () => {
               {squad?.[activeSlot] && (
                 <button
                   onClick={() => handleSelectCard(null)}
-                  className="w-full py-2.5 rounded-xl border border-rose-900/30 bg-rose-95-5/10 hover:bg-rose-900/20 text-rose-400 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors outline-none"
+                  className="w-full py-2.5 rounded-xl border border-rose-900/30 bg-rose-950/10 hover:bg-rose-900/20 text-rose-400 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors outline-none"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Clear Assignment
@@ -841,7 +854,7 @@ const SquadPage: React.FC = () => {
 
               {/* Sticky Search Box */}
               <div className="relative w-full">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-550">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500">
                   <Search className="w-3.5 h-3.5" />
                 </span>
                 <input
@@ -849,7 +862,7 @@ const SquadPage: React.FC = () => {
                   value={selectorSearch}
                   onChange={(e) => setSelectorSearch(e.target.value)}
                   placeholder="Search vault cards..."
-                  className="w-full h-9 pl-9 pr-4 bg-slate-900 border border-slate-850 rounded-xl text-xs font-bold text-white placeholder-slate-650 outline-none focus:border-emerald-500 transition-all"
+                  className="w-full h-9 pl-9 pr-4 bg-slate-900 border border-slate-850 rounded-xl text-xs font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-500 transition-all"
                 />
               </div>
             </div>
@@ -860,8 +873,8 @@ const SquadPage: React.FC = () => {
               {/* Group A: Recommended (BEST FIT) */}
               {drawerSections.recommended.length > 0 && (
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[8px] font-black text-emerald-450 uppercase tracking-widest flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-emerald-455" />
+                  <span className="text-[8px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-emerald-400" />
                     Recommended (Best Fit - {drawerSections.recommended.length})
                   </span>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1008,7 +1021,7 @@ const SquadPage: React.FC = () => {
                               <span className="text-[9.5px] font-black text-slate-400 uppercase truncate max-w-[100px]">
                                 {card.name}
                               </span>
-                              <span className="text-[8px] font-bold uppercase text-slate-550">
+                              <span className="text-[8px] font-bold uppercase text-slate-500">
                                 OVR: <span className="text-slate-500 font-mono font-black">{card.power}</span>
                               </span>
                             </div>
@@ -1018,7 +1031,7 @@ const SquadPage: React.FC = () => {
                           </div>
 
                           <div className="flex justify-between items-center mt-3 border-t border-slate-900/40 pt-2 w-full">
-                            <span className="text-[8.5px] font-black text-slate-550 uppercase leading-none">
+                            <span className="text-[8.5px] font-black text-slate-500 uppercase leading-none">
                               {card.position.toUpperCase()}
                             </span>
                             <span className="text-[7px] font-black uppercase text-rose-400/60 leading-none">

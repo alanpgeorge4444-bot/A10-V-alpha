@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useUserStore } from '@/stores/useUserStore';
 import { useUiStore } from '@/stores/useUiStore';
 import { useProgressionStore, DAILY_REWARDS_CONFIG } from '@/stores/useProgressionStore';
@@ -8,6 +8,7 @@ import { BallCard } from '@/components/ball/BallCard';
 import { audioManager } from '@/utils/audioManager';
 import { getResolvedCardAudio } from '@/services/cards/cardSchemaService';
 import type { UserCard, Card } from '@/types';
+import { lockScroll, unlockScroll } from '@/utils/scrollLock';
 
 export const DailyRewardPanel: React.FC = () => {
   const profile = useUserStore((state) => state.profile);
@@ -19,6 +20,26 @@ export const DailyRewardPanel: React.FC = () => {
   
   const [isClaiming, setIsClaiming] = useState(false);
   const [rewardDrawnCard, setRewardDrawnCard] = useState<UserCard | null>(null);
+
+  // DEV-only diagnostics for component mounting and mobile constraints
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      console.log('[DEV-DIAGNOSTIC] Daily rewards page mounted');
+      console.log('[DEV-DIAGNOSTIC] Mobile layout constraints applied');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (rewardDrawnCard) {
+      lockScroll();
+      if (import.meta.env.DEV) {
+        console.log('[DEV-DIAGNOSTIC] Daily reward overlay fallback triggered');
+      }
+      return () => {
+        unlockScroll();
+      };
+    }
+  }, [rewardDrawnCard]);
 
   if (!profile) return null;
 
@@ -68,6 +89,11 @@ export const DailyRewardPanel: React.FC = () => {
       }
 
       showToast(`Day ${reward.day} daily reward claimed!`, 'success');
+      
+      // DEV-only diagnostic for reward claims
+      if (import.meta.env.DEV) {
+        console.log('[DEV-DIAGNOSTIC] Reward claim synchronized');
+      }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Failed to claim daily reward.';
       showToast(errMsg, 'error');
@@ -87,8 +113,11 @@ export const DailyRewardPanel: React.FC = () => {
     }
   };
 
+  const normalDays = DAILY_REWARDS_CONFIG.filter((reward) => reward.day < 7);
+  const milestoneDay = DAILY_REWARDS_CONFIG.find((reward) => reward.day === 7);
+
   return (
-    <section className="bg-slate-950/50 border border-slate-900 rounded-3xl p-5 shadow-2xl flex flex-col gap-4 relative overflow-hidden select-none">
+    <section className="bg-slate-950/50 border border-slate-900 rounded-3xl p-5 shadow-2xl flex flex-col gap-5 relative overflow-hidden select-none">
       {/* Visual Ambient Glow */}
       <div className="absolute -top-10 -left-10 w-24 h-24 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
@@ -104,49 +133,135 @@ export const DailyRewardPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Streak Progression Row */}
-      <div className="grid grid-cols-7 gap-1.5 py-1">
-        {DAILY_REWARDS_CONFIG.map((reward) => {
+      {/* Redesigned Grid: Normal Days (1-6) + Milestone Day (7) */}
+      <div className="flex flex-col gap-3 py-1">
+        {/* Days 1-6 Grid (3 columns, 2 rows for spacious touch target and aspect ratios) */}
+        <div className="grid grid-cols-3 gap-3">
+          {normalDays.map((reward) => {
+            const isClaimed = streakCount >= reward.day && (!status.canClaim || reward.day !== streakCount);
+            const isCurrentClaimable = status.canClaim && reward.day === claimableDay;
+
+            return (
+              <div
+                key={reward.day}
+                onClick={isCurrentClaimable ? handleClaim : undefined}
+                onKeyDown={(e) => {
+                  if (isCurrentClaimable && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleClaim();
+                  }
+                }}
+                tabIndex={isCurrentClaimable ? 0 : -1}
+                role="button"
+                aria-label={`Day ${reward.day}: ${reward.label}. ${isClaimed ? 'Claimed' : isCurrentClaimable ? 'Available to claim' : 'Locked'}`}
+                className={`flex flex-col items-center justify-between p-3 rounded-2xl border aspect-[1/1.2] transition-all relative outline-none select-none min-h-[80px] ${
+                  isClaimed
+                    ? 'bg-slate-950/80 border-slate-900/60 text-slate-500 opacity-65 cursor-default'
+                    : isCurrentClaimable
+                    ? 'bg-emerald-950/20 border-emerald-500 hover:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.15)] text-emerald-400 animate-pulse cursor-pointer active:scale-95'
+                    : 'bg-slate-900/40 border-slate-900/80 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                {/* Day indicator */}
+                <span className="text-[9px] font-black uppercase tracking-wider">Day {reward.day}</span>
+                
+                {/* Reward Value Display */}
+                <div className="my-1 flex items-center justify-center">
+                  {isClaimed ? (
+                    <div className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
+                      <Check className="w-4 h-4" />
+                    </div>
+                  ) : (
+                    getRewardIcon(reward)
+                  )}
+                </div>
+
+                {/* Amount or short label */}
+                <span className="text-[10px] font-black truncate max-w-full font-mono text-center">
+                  {`+${reward.rewardAmount}`}
+                </span>
+
+                {/* Pulsing ring for active day */}
+                {isCurrentClaimable && (
+                  <span className="absolute -inset-[1px] rounded-2xl border border-emerald-400/35 animate-ping pointer-events-none" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Day 7 Milestone Card (Full-width custom styling) */}
+        {milestoneDay && (() => {
+          const reward = milestoneDay;
           const isClaimed = streakCount >= reward.day && (!status.canClaim || reward.day !== streakCount);
           const isCurrentClaimable = status.canClaim && reward.day === claimableDay;
 
           return (
             <div
-              key={reward.day}
-              className={`flex flex-col items-center justify-between p-2 rounded-xl border aspect-[1/1.4] transition-all relative ${
+              onClick={isCurrentClaimable ? handleClaim : undefined}
+              onKeyDown={(e) => {
+                if (isCurrentClaimable && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  handleClaim();
+                }
+              }}
+              tabIndex={isCurrentClaimable ? 0 : -1}
+              role="button"
+              aria-label={`Day 7 Milestone: Guaranteed Gold Card. ${isClaimed ? 'Claimed' : isCurrentClaimable ? 'Available to claim' : 'Locked'}`}
+              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all relative outline-none select-none min-h-[60px] ${
                 isClaimed
-                  ? 'bg-slate-950/80 border-slate-900 text-slate-500 opacity-60'
+                  ? 'bg-slate-950/80 border-slate-900/60 text-slate-500 opacity-65 cursor-default'
                   : isCurrentClaimable
-                  ? 'bg-emerald-950/20 border-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.15)] text-emerald-400 animate-pulse'
-                  : 'bg-slate-900/40 border-slate-900 text-slate-400'
+                  ? 'bg-gradient-to-r from-amber-950/30 to-yellow-950/20 border-amber-500 hover:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.2)] text-amber-400 animate-pulse cursor-pointer active:scale-98'
+                  : 'bg-slate-900/30 border-slate-900/80 text-slate-400 cursor-not-allowed'
               }`}
             >
-              {/* Day indicator */}
-              <span className="text-[8px] font-black uppercase tracking-wider">D{reward.day}</span>
-              
-              {/* Reward Value Display */}
-              <div className="my-1 flex items-center justify-center">
-                {isClaimed ? (
-                  <div className="w-7 h-7 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
-                    <Check className="w-3.5 h-3.5" />
-                  </div>
-                ) : (
-                  getRewardIcon(reward)
-                )}
+              <div className="flex items-center gap-3.5">
+                {/* Reward icon/checkmark */}
+                <div className="flex items-center justify-center">
+                  {isClaimed ? (
+                    <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
+                      <Check className="w-5 h-5" />
+                    </div>
+                  ) : (
+                    <div className={`p-2.5 rounded-xl border ${
+                      isCurrentClaimable 
+                        ? 'bg-amber-950/50 border-amber-500/50 text-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.3)]' 
+                        : 'bg-slate-800/50 border-slate-700/30 text-slate-400'
+                    }`}>
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-0.5 text-left">
+                  <span className="text-[10px] font-black text-amber-500 uppercase tracking-widest leading-none">
+                    Day 7 Milestone
+                  </span>
+                  <span className={`text-sm font-black uppercase tracking-tight ${isClaimed ? 'text-slate-500' : 'text-white'}`}>
+                    Guaranteed Gold Card
+                  </span>
+                </div>
               </div>
 
-              {/* Amount or short label */}
-              <span className="text-[7.5px] font-black truncate max-w-full font-mono text-center">
-                {reward.rewardType === 'gold_card' ? 'GOLD' : `+${reward.rewardAmount}`}
-              </span>
+              <div className="flex flex-col items-end gap-0.5">
+                <span className={`text-[10px] font-black tracking-widest px-2.5 py-1 rounded-full ${
+                  isClaimed 
+                    ? 'bg-slate-900 text-slate-500 border border-slate-800/40' 
+                    : isCurrentClaimable 
+                      ? 'bg-amber-500/20 text-amber-350 border border-amber-500/35' 
+                      : 'bg-slate-850 text-slate-500 border border-slate-800'
+                }`}>
+                  {isClaimed ? 'CLAIMED' : 'LOCKED'}
+                </span>
+              </div>
 
-              {/* Pulsing ring for active day */}
               {isCurrentClaimable && (
-                <span className="absolute -inset-[1px] rounded-xl border border-emerald-400/35 animate-ping pointer-events-none" />
+                <span className="absolute -inset-[1px] rounded-2xl border border-amber-400/35 animate-ping pointer-events-none" />
               )}
             </div>
           );
-        })}
+        })()}
       </div>
 
       {/* Claim Action Button */}
@@ -154,13 +269,14 @@ export const DailyRewardPanel: React.FC = () => {
         <button
           onClick={handleClaim}
           disabled={isClaiming}
-          className="w-full h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2 active:scale-95 transition-all duration-200 cursor-pointer"
+          className="w-full h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2 active:scale-95 transition-all duration-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 min-h-[48px]"
+          aria-label="Claim Daily Streak Reward"
         >
           <Gift className="w-4 h-4" />
           <span>{isClaiming ? 'Claiming...' : 'Claim Daily Streak Reward'}</span>
         </button>
       ) : (
-        <div className="w-full h-12 bg-slate-900/50 border border-slate-900 rounded-2xl flex items-center justify-center gap-2 text-slate-500 text-xs font-bold font-mono">
+        <div className="w-full h-12 bg-slate-900/50 border border-slate-900 rounded-2xl flex items-center justify-center gap-2 text-slate-500 text-xs font-bold font-mono min-h-[48px]">
           <Clock className="w-4 h-4 text-slate-650" />
           <span>Unlocks tomorrow (Streak Maintained)</span>
         </div>
@@ -168,7 +284,7 @@ export const DailyRewardPanel: React.FC = () => {
 
       {/* Day 7 Fullscreen Guaranteed Gold Card Flip/Reveal Overlay */}
       {rewardDrawnCard && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md animate-fade-in">
+        <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md animate-fade-in">
           {/* Ambient Lighting Background */}
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(234,179,8,0.18)_0%,transparent_70%)] pointer-events-none animate-pulse" />
 
@@ -207,7 +323,7 @@ export const DailyRewardPanel: React.FC = () => {
             {/* Close button */}
             <button
               onClick={() => setRewardDrawnCard(null)}
-              className="w-full h-12 bg-yellow-600 hover:bg-yellow-500 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all active:scale-95 cursor-pointer shadow-md shadow-yellow-950/20"
+              className="w-full h-12 bg-yellow-600 hover:bg-yellow-500 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all active:scale-95 cursor-pointer shadow-md shadow-yellow-950/20 min-h-[48px]"
             >
               Add to Collection
             </button>

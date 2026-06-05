@@ -37,7 +37,7 @@ export const AppHeader: React.FC = () => {
   };
 
   return (
-    <header className="fixed top-0 left-auto right-auto w-full max-w-[480px] h-14 bg-slate-900/80 backdrop-blur-md border-b border-slate-800/80 flex items-center justify-between px-4 z-40 select-none pb-[env(safe-area-inset-top)]">
+    <header className="absolute top-0 left-0 right-0 w-full h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] pb-0 bg-slate-900/80 backdrop-blur-md border-b border-slate-800/80 flex items-center justify-between px-4 z-40 select-none">
       <div className="flex items-center gap-2">
         {showBackButton ? (
           <button
@@ -48,22 +48,22 @@ export const AppHeader: React.FC = () => {
             <ChevronLeft className="w-5 h-5" />
           </button>
         ) : (
-          <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center font-bold text-white shadow-[0_0_10px_rgba(16,185,129,0.3)]">
-            A
+          <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center font-bold text-white shadow-[0_0_10px_rgba(16,185,129,0.3)] overflow-hidden">
+            <img src="/logo.jpg" alt="A10 Logo" className="w-full h-full object-cover rounded-lg" />
           </div>
         )}
         <span className="font-extrabold tracking-wider bg-gradient-to-r from-slate-50 to-slate-400 bg-clip-text text-transparent text-xs uppercase">
           {currentRoute.title}
         </span>
       </div>
-
+ 
       {/* User Status Section */}
       {profile && (
         <div className="flex items-center gap-2.5">
           {/* Manager Level Badge */}
           <div 
             onClick={() => navigate(ROUTES.PROFILE)}
-            className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/30 text-emerald-450 uppercase cursor-pointer hover:bg-emerald-900/20 active:scale-95 transition-all select-none"
+            className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/30 text-emerald-400 uppercase cursor-pointer hover:bg-emerald-900/20 active:scale-95 transition-all select-none"
             title={`Level ${profile.level} - ${profile.xp}/${getXpNeededForLevel(profile.level)} XP`}
           >
             LVL {profile.level}

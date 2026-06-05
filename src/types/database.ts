@@ -638,6 +638,16 @@ export interface Database {
         }
         Returns: Json
       }
+      claim_daily_reward_transaction: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      release_user_card: {
+        Args: {
+          p_user_card_id: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       rarity_type: 'white' | 'bronze' | 'silver' | 'gold' | 'black' | 'legend'

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Sparkles, FolderHeart, Users, ShieldAlert, LogIn, UserPlus } from 'lucide-react';
+import { Home, Sparkles, FolderHeart, Users, ShieldAlert, LogIn, UserPlus, Gift } from 'lucide-react';
 
 export interface RouteConfig {
   path: string;
@@ -14,9 +14,11 @@ export interface RouteConfig {
 export const ROUTES = {
   HOME: '/',
   DRAW: '/draw',
+  EVENTS: '/draw/events',
   COLLECTION: '/collection',
   SQUAD: '/squad',
   PROFILE: '/profile',
+  DAILY_REWARDS: '/daily-rewards',
   LOGIN: '/login',
   SIGNUP: '/signup',
   PUBLIC_PROFILE: '/u/:username',
@@ -68,6 +70,13 @@ export const ROUTE_CONFIGS: Record<string, RouteConfig> = {
     isProtected: true,
     title: 'MANAGER PROFILE',
     icon: ShieldAlert,
+  },
+  [ROUTES.DAILY_REWARDS]: {
+    path: ROUTES.DAILY_REWARDS,
+    label: 'Daily Reward',
+    isProtected: true,
+    title: 'DAILY REWARDS',
+    icon: Gift,
   },
   [ROUTES.LOGIN]: {
     path: ROUTES.LOGIN,

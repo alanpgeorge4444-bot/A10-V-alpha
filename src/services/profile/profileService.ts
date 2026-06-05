@@ -3,6 +3,7 @@ import { safeServiceCall } from '@/utils/errorHandling';
 import type { ApiResponse } from '@/utils/errorHandling';
 import type { UserProfile, Mission } from '@/types';
 import type { Database } from '@/types/database';
+import { authService } from '../auth/authService';
 
 // Mock IDs matching authService.ts
 const MOCK_USER_ID = '00000000-0000-0000-0000-000000000000';
@@ -137,7 +138,7 @@ export const profileService = {
    */
   fetchProfile: (userId: string): Promise<ApiResponse<UserProfile>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === MOCK_USER_ID) {
+      if (authService.isMockSession() || userId === MOCK_USER_ID) {
         return getMockProfile();
       }
       const { data, error } = await supabase
@@ -157,7 +158,7 @@ export const profileService = {
    */
   updateProfile: (userId: string, updates: Partial<UserProfile>): Promise<ApiResponse<UserProfile>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === MOCK_USER_ID) {
+      if (authService.isMockSession() || userId === MOCK_USER_ID) {
         const profile = getMockProfile();
         const updated = {
           ...profile,
@@ -218,7 +219,7 @@ export const profileService = {
   fetchPublicProfile: (username: string): Promise<ApiResponse<UserProfile>> => {
     return safeServiceCall(async () => {
       const lowerUsername = username.trim().toLowerCase();
-      if (localStorage.getItem('a10-mock-session') === 'true' || lowerUsername === 'manager' || lowerUsername === MOCK_USERNAME) {
+      if (authService.isMockSession() || lowerUsername === 'manager' || lowerUsername === MOCK_USERNAME) {
         return getMockProfile();
       }
       const { data, error } = await supabase
@@ -246,7 +247,7 @@ export const profileService = {
   updateLastActive: (userId: string): Promise<ApiResponse<void>> => {
     return safeServiceCall(async () => {
       const timestamp = new Date().toISOString();
-      if (localStorage.getItem('a10-mock-session') === 'true' || userId === MOCK_USER_ID) {
+      if (authService.isMockSession() || userId === MOCK_USER_ID) {
         const profile = getMockProfile();
         profile.lastActiveAt = timestamp;
         saveMockProfile(profile);

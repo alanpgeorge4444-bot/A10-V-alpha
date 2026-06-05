@@ -9,7 +9,6 @@ import { AuthForm } from '@/components/auth/AuthForm';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { LoadingSpinner } from '@/components/ui/Loading';
-import { DevConnectionPanel } from '@/components/ui/DevConnectionPanel';
 import { logger } from '@/utils/logger';
 
 export const LoginPage: React.FC = () => {
@@ -22,7 +21,10 @@ export const LoginPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const redirectPath = searchParams.get('redirect') || '/';
+  // Security: sanitize redirect parameter to prevent open-redirect attacks.
+  // Only allow relative paths starting with a single `/` (not `//` or `http`).
+  const rawRedirect = searchParams.get('redirect') || '/';
+  const redirectPath = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
 
   const validateForm = () => {
     const tempErrors: Record<string, string> = {};
@@ -150,9 +152,6 @@ export const LoginPage: React.FC = () => {
             </Link>
           </div>
         </AuthCard>
-
-        {/* Backend Dev Console diagnostic panel */}
-        <DevConnectionPanel />
       </div>
     </div>
   );

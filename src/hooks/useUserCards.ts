@@ -34,3 +34,21 @@ export const useUpdateUserCard = () => {
     },
   });
 };
+
+export const useReleaseUserCard = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userCardId, userId, rarity }: { userCardId: string; userId: string; rarity: string }) => {
+      const response = await cardsService.releaseUserCard(userCardId, userId, rarity);
+      if (response.error || !response.data) {
+        throw new Error(response.error?.message || 'Failed to release card.');
+      }
+      return response.data;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['inventory', variables.userId] });
+      queryClient.invalidateQueries({ queryKey: ['squad', variables.userId] });
+      queryClient.invalidateQueries({ queryKey: ['profile', variables.userId] });
+    },
+  });
+};

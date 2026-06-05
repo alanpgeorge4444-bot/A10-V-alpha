@@ -88,6 +88,7 @@ interface ProgressionState {
   streakCount: number;
   lastClaimedDate: string | null;
   missions: Mission[];
+  isClaimingDailyReward: boolean;
   syncFromProfile: (profile: UserProfile | null) => void;
   resetProgression: () => void;
   checkDailyStatus: () => { canClaim: boolean; nextDayToClaim: number; isMissed: boolean };
@@ -117,6 +118,7 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
     streakCount: 0,
     lastClaimedDate: null,
     missions: DEFAULT_MISSIONS,
+    isClaimingDailyReward: false,
 
     syncFromProfile: (profile) => {
       if (!profile) return;
@@ -190,51 +192,130 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
 
     claimDailyReward: async (userId, addCredits, addTickets) => {
       const state = get();
-      const now = new Date();
-      const todayStr = now.toDateString();
+      if (state.isClaimingDailyReward) {
+        throw new Error('Claim daily reward is already in progress.');
+      }
 
       const status = state.checkDailyStatus();
       if (!status.canClaim) {
         throw new Error('Already claimed today or cooldown active.');
       }
 
-      let nextStreak = state.streakCount;
-      if (status.isMissed || state.streakCount === 0 || state.streakCount >= 7) {
-        nextStreak = 1;
-      } else {
-        nextStreak += 1;
-      }
+      set({ isClaimingDailyReward: true });
 
-      const reward = DAILY_REWARDS_CONFIG.find((r) => r.day === nextStreak)!;
-      let drawnCard: UserCard | null = null;
+      try {
+        // ─── Real (Supabase) session path ─────────────────────────────────────
+        // Delegate the entire transaction to the server-side SECURITY DEFINER RPC.
+        // This prevents any client-side manipulation of credits, streak, or card rewards.
+        const isMockUser = import.meta.env.DEV && userId === '00000000-0000-0000-0000-000000000000';
+        if (!isMockUser) {
+          const { supabase } = await import('@/lib/supabase');
+          const { data: rawRpcData, error: rpcError } = await supabase.rpc('claim_daily_reward_transaction');
 
-      const profileUpdates: Partial<UserProfile> = {
-        dailyStreak: nextStreak,
-        lastClaimedDate: todayStr,
-      };
+          if (rpcError) {
+            // Surface server validation errors (e.g. "Already claimed today.") clearly
+            throw new Error(rpcError.message || 'Daily reward claim failed.');
+          }
 
-      // Apply the reward
-      if (reward.rewardType === 'credits') {
-        addCredits(reward.rewardAmount);
-        profileUpdates.drawCredits = (useUserStore.getState().profile?.drawCredits ?? 0) + reward.rewardAmount;
-      } else if (reward.rewardType === 'tickets') {
-        addTickets(reward.rewardAmount);
-        profileUpdates.rewardTickets = (useUserStore.getState().profile?.rewardTickets ?? 0) + reward.rewardAmount;
-      } else if (reward.rewardType === 'gold_card') {
-        const response = await cardsService.addCardOfRarity(userId, 'gold');
-        if (response.error || !response.data) {
-          throw new Error(response.error?.message || 'Failed to draw guaranteed Gold card.');
+          // Cast from the supabase-js Json union type to the known RPC response shape
+          interface DailyRewardRpcResult {
+            success: boolean;
+            streak: number;
+            last_claimed_date: string;
+            reward_type: 'credits' | 'tickets' | 'gold_card';
+            reward_amount: number;
+            draw_credits: number;
+            reward_tickets: number;
+            user_card: UserCard | null;
+          }
+          const rpcData = rawRpcData as DailyRewardRpcResult | null;
+
+          if (!rpcData || !rpcData.success) {
+            throw new Error('Daily reward claim returned an unexpected response.');
+          }
+
+          // Sync local store from the authoritative server response
+          set({
+            streakCount: rpcData.streak ?? state.streakCount,
+            lastClaimedDate: new Date().toDateString(),
+          });
+
+          // Reflect new balances in the user store (server values are the source of truth)
+          const profile = useUserStore.getState().profile;
+          if (profile) {
+            useUserStore.getState().setProfile({
+              ...profile,
+              drawCredits: rpcData.draw_credits ?? profile.drawCredits,
+              rewardTickets: rpcData.reward_tickets ?? profile.rewardTickets,
+              dailyStreak: rpcData.streak ?? profile.dailyStreak,
+              lastClaimedDate: new Date().toDateString(),
+            });
+          }
+
+          // Mirror balance changes to addCredits/addTickets for immediate UI feedback
+          if (rpcData.reward_type === 'credits') {
+            addCredits(rpcData.reward_amount ?? 0);
+          } else if (rpcData.reward_type === 'tickets') {
+            addTickets(rpcData.reward_amount ?? 0);
+          }
+
+          // Resolve reward config from the server-returned streak day for the return value
+          const serverStreak = rpcData.streak;
+          const reward = DAILY_REWARDS_CONFIG.find((r) => r.day === serverStreak) ?? DAILY_REWARDS_CONFIG[0];
+          const drawnCard = rpcData.user_card ?? null;
+
+          return { reward, drawnCard };
         }
-        drawnCard = response.data;
+
+        // ─── Mock / developer session path ────────────────────────────────────
+        const now = new Date();
+        const todayStr = now.toDateString();
+
+        let nextStreak = state.streakCount;
+        if (status.isMissed || state.streakCount === 0 || state.streakCount >= 7) {
+          nextStreak = 1;
+        } else {
+          nextStreak += 1;
+        }
+
+        const reward = DAILY_REWARDS_CONFIG.find((r) => r.day === nextStreak)!;
+        let drawnCard: UserCard | null = null;
+
+        const profileUpdates: Partial<UserProfile> = {
+          dailyStreak: nextStreak,
+          lastClaimedDate: todayStr,
+        };
+
+        // Apply the reward
+        if (reward.rewardType === 'credits') {
+          addCredits(reward.rewardAmount);
+          profileUpdates.drawCredits = (useUserStore.getState().profile?.drawCredits ?? 0) + reward.rewardAmount;
+        } else if (reward.rewardType === 'tickets') {
+          addTickets(reward.rewardAmount);
+          profileUpdates.rewardTickets = (useUserStore.getState().profile?.rewardTickets ?? 0) + reward.rewardAmount;
+        } else if (reward.rewardType === 'gold_card') {
+          const response = await cardsService.addCardOfRarity(userId, 'gold');
+          if (response.error || !response.data) {
+            throw new Error(response.error?.message || 'Failed to draw guaranteed Gold card.');
+          }
+          drawnCard = response.data;
+        }
+
+        // Save updates to mock profile store
+        await useUserStore.getState().updateProfile(profileUpdates);
+
+        // Award XP for claiming daily reward
+        await useUserStore.getState().addXp(10);
+
+        set({
+          streakCount: nextStreak,
+          lastClaimedDate: todayStr,
+        });
+
+        return { reward, drawnCard };
+      } finally {
+        set({ isClaimingDailyReward: false });
       }
-
-      // Save updates to Supabase/Zustand profile
-      await useUserStore.getState().updateProfile(profileUpdates);
-
-      // Award XP for claiming daily reward
-      useUserStore.getState().addXp(10);
-
-      return { reward, drawnCard };
     },
 
     incrementMissionProgress: (missionId, amount = 1) => {
@@ -314,11 +395,16 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
           });
         }
 
+        // Note: Do not persist missions update to DB here to avoid a race condition where
+        // default/uncompleted missions are saved before profile missions finish loading on app startup.
+        // The starter pack progress is already backed up by profiles.starter_draws_remaining in the DB.
+        /*
         setTimeout(() => {
           useUserStore.getState().updateProfile({
             missions: updatedMissions,
           });
         }, 0);
+        */
 
         return { missions: updatedMissions };
       });

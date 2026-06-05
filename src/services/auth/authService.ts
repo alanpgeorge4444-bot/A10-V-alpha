@@ -9,7 +9,9 @@ const MOCK_USER_ID = '00000000-0000-0000-0000-000000000000';
 const MOCK_EMAIL = 'manager@a10.com';
 const MOCK_USERNAME = 'manager10';
 
-let authListener: ((session: Session | null) => void) | null = null;
+let cachedMockSession: boolean = import.meta.env.DEV && typeof localStorage !== 'undefined' ? localStorage.getItem('a10-mock-session') === 'true' : false;
+
+const authListeners = new Set<(session: Session | null) => void>();
 
 
 export const authService = {
@@ -19,7 +21,7 @@ export const authService = {
   getSession: (): Promise<ApiResponse<Session | null>> => {
     return safeServiceCall(async () => {
       // Developer bypass check
-      if (localStorage.getItem('a10-mock-session') === 'true') {
+      if (cachedMockSession) {
         return {
           access_token: 'mock-token-secret-10',
           token_type: 'bearer',
@@ -48,7 +50,7 @@ export const authService = {
    */
   getCurrentUser: (): Promise<ApiResponse<User | null>> => {
     return safeServiceCall(async () => {
-      if (localStorage.getItem('a10-mock-session') === 'true') {
+      if (cachedMockSession) {
         return {
           id: MOCK_USER_ID,
           email: MOCK_EMAIL,
@@ -218,6 +220,7 @@ export const authService = {
       // Developer bypass credentials
       if (import.meta.env.DEV && (trimmedId === 'manager' || trimmedId === MOCK_EMAIL) && password === 'password') {
         localStorage.setItem('a10-mock-session', 'true');
+        cachedMockSession = true;
         const session = {
           access_token: 'mock-token-secret-10',
           token_type: 'bearer',
@@ -234,9 +237,13 @@ export const authService = {
           } as User,
         } as Session;
 
-        if (authListener) {
-          authListener(session);
-        }
+        authListeners.forEach((listener) => {
+          try {
+            listener(session);
+          } catch (err) {
+            console.error('[DEV-DIAGNOSTIC] Auth listener throw:', err);
+          }
+        });
 
         if (isDev) {
           console.log('[DEV-DIAGNOSTIC] Developer login bypass success', { session });
@@ -313,9 +320,14 @@ export const authService = {
   signOut: (): Promise<ApiResponse<void>> => {
     return safeServiceCall(async () => {
       localStorage.removeItem('a10-mock-session');
-      if (authListener) {
-        authListener(null);
-      }
+      cachedMockSession = false;
+      authListeners.forEach((listener) => {
+        try {
+          listener(null);
+        } catch (err) {
+          console.error('[DEV-DIAGNOSTIC] Auth listener throw:', err);
+        }
+      });
       try {
         await supabase.auth.signOut();
       } catch (e) {
@@ -327,17 +339,17 @@ export const authService = {
   subscribeToAuthChanges: (
     callback: (session: Session | null) => void
   ) => {
-    authListener = callback;
+    authListeners.add(callback);
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        if (localStorage.getItem('a10-mock-session') !== 'true') {
+        if (!cachedMockSession) {
           callback(session);
         }
       }
     );
 
     // If mock session is active, notify listener immediately
-    if (localStorage.getItem('a10-mock-session') === 'true') {
+    if (cachedMockSession) {
       authService.getSession().then((res) => {
         if (res.success && res.data) {
           callback(res.data);
@@ -348,11 +360,16 @@ export const authService = {
     return {
       unsubscribe: () => {
         subscription.unsubscribe();
-        if (authListener === callback) {
-          authListener = null;
-        }
+        authListeners.delete(callback);
       }
     };
+  },
+
+  /**
+   * Caches and exposes current mock session status in memory to bypass localStorage disk reads.
+   */
+  isMockSession: (): boolean => {
+    return cachedMockSession;
   },
 };
 

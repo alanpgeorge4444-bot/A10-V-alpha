@@ -59,7 +59,7 @@ export const StarterMissionsPanel: React.FC = () => {
       );
     } else if (mission.rewardType === 'tickets') {
       return (
-        <span className="text-[9px] font-black text-emerald-450 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-lg flex items-center gap-1 font-mono shrink-0">
+        <span className="text-[9px] font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-lg flex items-center gap-1 font-mono shrink-0">
           <Ticket className="w-3 h-3 text-emerald-500" />
           +{mission.rewardAmount} TKT
         </span>
@@ -95,7 +95,7 @@ export const StarterMissionsPanel: React.FC = () => {
                   ? 'bg-slate-950/45 border-slate-950/80 opacity-60 text-slate-500'
                   : isCompleted
                   ? 'bg-slate-900/60 border-slate-800 text-slate-200'
-                  : 'bg-slate-900/35 border-slate-900/60 text-slate-350'
+                  : 'bg-slate-900/35 border-slate-900/60 text-slate-400'
               }`}
             >
               {/* Row: Title, Reward, Status */}
@@ -104,7 +104,7 @@ export const StarterMissionsPanel: React.FC = () => {
                   <span className={`text-xs font-black uppercase tracking-tight ${isClaimed ? 'text-slate-500' : 'text-white'}`}>
                     {mission.title}
                   </span>
-                  <span className="text-[9.5px] font-bold text-slate-450 leading-relaxed">
+                  <span className="text-[9.5px] font-bold text-slate-400 leading-relaxed">
                     {mission.description}
                   </span>
                 </div>
@@ -164,7 +164,7 @@ export const StarterMissionsPanel: React.FC = () => {
               {/* Claimed indicator */}
               {isClaimed && (
                 <div className="flex items-center gap-1.5 text-[8.5px] font-black uppercase text-slate-500 pt-1 border-t border-slate-900/15">
-                  <Check className="w-3.5 h-3.5 text-slate-650" />
+                  <Check className="w-3.5 h-3.5 text-slate-500" />
                   <span>Directive Finished</span>
                 </div>
               )}

@@ -256,7 +256,7 @@ export const battleService = {
    */
   saveBattleLogs: (battleId: string, messages: string[]): Promise<ApiResponse<void>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' ||
+      const isMock = (import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') ||
                      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(battleId);
       if (isMock) {
         const logs = messages.map(msg => ({
@@ -289,7 +289,7 @@ export const battleService = {
    */
   fetchBattleHistory: (userId: string): Promise<ApiResponse<BattleRecord[]>> => {
     return safeServiceCall(async () => {
-      const isMock = localStorage.getItem('a10-mock-session') === 'true' || userId === '00000000-0000-0000-0000-000000000000';
+      const isMock = (import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') || userId === '00000000-0000-0000-0000-000000000000';
       if (isMock) {
         const records = getMockBattleRecords();
         return records.filter(r => r.attacker_id === userId || r.defender_id === userId);

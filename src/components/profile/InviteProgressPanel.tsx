@@ -1,7 +1,7 @@
 import React from 'react';
 import type { UserProfile, ReferralWithInvited } from '@/types';
 import { useUiStore } from '@/stores/useUiStore';
-import { useReferrals, useClaimInviteMilestone } from '@/hooks/useReferrals';
+import { useClaimInviteMilestone } from '@/hooks/useReferrals';
 import { getMockReferralList } from '@/services/referrals/referralsService';
 import { Copy, Share2, Lock, Gift, Sparkles, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,17 +9,19 @@ import { audioManager } from '@/utils/audioManager';
 
 interface InviteProgressPanelProps {
   profile: UserProfile;
+  invites?: any[];
+  refetchInvites?: () => any;
 }
 
-export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profile }) => {
+export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profile, invites = [], refetchInvites }) => {
   const showToast = useUiStore((state) => state.showToast);
   const queryClient = useQueryClient();
 
   // Queries & Mutations
-  const { data: invites = [], refetch } = useReferrals(profile.id);
   const claimMilestoneMutation = useClaimInviteMilestone();
 
-  const isMock = localStorage.getItem('a10-mock-session') === 'true';
+  // Security: only honour the mock-session flag during local development builds.
+  const isMock = import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true';
   const isDev = import.meta.env.DEV;
 
   // Counts
@@ -124,7 +126,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
     list.push(newMock);
     localStorage.setItem('a10_mock_referrals', JSON.stringify(list));
     queryClient.invalidateQueries({ queryKey: ['referrals', profile.id] });
-    refetch();
+    refetchInvites?.();
     showToast(`Manager "simulated_manager_${idNum}" signed up! (Status: Pending)`, 'info');
   };
 
@@ -137,7 +139,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
       pendingItem.verified = true;
       localStorage.setItem('a10_mock_referrals', JSON.stringify(list));
       queryClient.invalidateQueries({ queryKey: ['referrals', profile.id] });
-      refetch();
+      refetchInvites?.();
       showToast(`Manager "${pendingItem.invited.username}" reached Level 2 and owns 3 Balls! (Invite Verified)`, 'success');
     } else {
       showToast('No pending mock invites. Click "Simulate Invite" first!', 'error');
@@ -149,12 +151,12 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
   return (
     <section className="flex flex-col gap-3 select-none">
       <div className="flex justify-between items-center px-1">
-        <h2 className="text-xs font-black tracking-wider text-slate-350 uppercase">
+        <h2 className="text-xs font-black tracking-wider text-slate-300 uppercase">
           Club Invites & Social Growth
         </h2>
         {isMock && (
           <button 
-            onClick={() => refetch()}
+            onClick={() => refetchInvites?.()}
             className="p-1 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
             title="Refresh invites list"
           >
@@ -170,13 +172,13 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
             Personal Invite Code
           </span>
           <div className="flex items-center gap-2">
-            <div className="flex-1 flex items-center justify-between bg-slate-900/60 border border-slate-850 p-2.5 rounded-xl">
+            <div className="flex-1 flex items-center justify-between bg-slate-900/60 border border-slate-800 p-2.5 rounded-xl">
               <code className="text-xs font-mono font-black text-emerald-400 select-all px-1">
                 {profile.referralCode}
               </code>
               <button
                 onClick={handleCopyCode}
-                className="flex items-center justify-center p-2 rounded-lg bg-emerald-600/10 hover:bg-emerald-650/20 text-emerald-450 hover:text-emerald-400 border border-emerald-500/10 active:scale-95 transition-all duration-150 outline-none"
+                className="flex items-center justify-center p-2 rounded-lg bg-emerald-600/10 hover:bg-emerald-650/20 text-emerald-400 hover:text-emerald-400 border border-emerald-500/10 active:scale-95 transition-all duration-150 outline-none"
                 aria-label="Copy invitation code"
               >
                 <Copy className="w-4 h-4" />
@@ -255,11 +257,11 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
                 className={`flex items-center justify-between p-3 rounded-xl border text-xs select-none transition-all ${
                   isEligible
                     ? 'bg-emerald-950/10 border-emerald-900/40 text-slate-200 animate-pulse-slow'
-                    : 'bg-slate-900/30 border-slate-900 text-slate-450'
+                    : 'bg-slate-900/30 border-slate-900 text-slate-400'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Gift className={`w-4 h-4 ${isEligible ? 'text-emerald-450' : 'text-slate-550'}`} />
+                  <Gift className={`w-4 h-4 ${isEligible ? 'text-emerald-400' : 'text-slate-500'}`} />
                   <div className="flex flex-col">
                     <span className="font-extrabold text-[11px] uppercase tracking-wide text-white">
                       {m.label}
@@ -302,7 +304,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
                 disabled={!isDev}
                 className={`h-8 border text-[8px] font-black uppercase tracking-wider rounded-lg transition-all outline-none ${
                   isDev
-                    ? 'bg-slate-900 hover:bg-slate-850 border-slate-800 text-slate-350 active:scale-95 cursor-pointer'
+                    ? 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-300 active:scale-95 cursor-pointer'
                     : 'bg-slate-950 border-slate-950 text-slate-700 cursor-not-allowed'
                 }`}
               >
@@ -313,7 +315,7 @@ export const InviteProgressPanel: React.FC<InviteProgressPanelProps> = ({ profil
                 disabled={!isDev}
                 className={`h-8 border text-[8px] font-black uppercase tracking-wider rounded-lg transition-all outline-none ${
                   isDev
-                    ? 'bg-emerald-950/30 hover:bg-emerald-950/50 border-emerald-900/30 text-emerald-450 active:scale-95 cursor-pointer'
+                    ? 'bg-emerald-950/30 hover:bg-emerald-900/50 border-emerald-900/30 text-emerald-400 active:scale-95 cursor-pointer'
                     : 'bg-slate-950 border-slate-950 text-slate-700 cursor-not-allowed'
                 }`}
               >

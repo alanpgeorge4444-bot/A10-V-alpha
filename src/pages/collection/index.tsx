@@ -3,14 +3,13 @@ import { PageContainer } from '../../components/layout/AppLayout';
 import { useUserStore } from '../../stores/useUserStore';
 import { useUiStore } from '../../stores/useUiStore';
 import { useProgressionStore } from '../../stores/useProgressionStore';
-import { useUserCards, useUpdateUserCard } from '@/hooks/useUserCards';
+import { useUserCards, useReleaseUserCard } from '@/hooks/useUserCards';
 import { CollectionGrid } from '@/components/ball/CollectionGrid';
 import type { GridCardItem } from '@/components/ball/CollectionGrid';
 import { BallDetailModal } from '@/components/ball/BallDetailModal';
 import { EmptyCollection } from '@/components/ui/EmptyStates';
 
 import { Search, Grid, ListFilter } from 'lucide-react';
-import { logger } from '@/utils/logger';
 import { audioManager } from '@/utils/audioManager';
 
 
@@ -48,8 +47,8 @@ const CollectionPage: React.FC = () => {
     }
   }, [userCards]);
 
-  // TanStack mutation for locking or equipping cards
-  const updateUserCardMutation = useUpdateUserCard();
+  // TanStack mutation for releasing cards
+  const releaseUserCardMutation = useReleaseUserCard();
 
   // Find user card metadata matching the selected user card ID reactively
   const selectedUserCard = useMemo(() => {
@@ -115,25 +114,47 @@ const CollectionPage: React.FC = () => {
     });
   }, [userCards, rarityFilter, positionFilter, searchQuery, sortBy]);
 
-  const handleToggleLock = async () => {
-    if (selectedUserCard) {
-      const nextLock = !selectedUserCard.locked;
-      await updateUserCardMutation.mutateAsync({
-        userCardId: selectedUserCard.id,
-        updates: { locked: nextLock },
-      });
-      showToast(nextLock ? 'Asset locked in vault.' : 'Asset unlocked.', 'success');
+  const handleReleaseCard = async () => {
+    if (!selectedUserCard || !profile || !selectedUserCard.card) return;
+    
+    let creditsToGrant = 0;
+    const rarity = selectedUserCard.card.rarity.toLowerCase();
+    switch (rarity) {
+      case 'white': creditsToGrant = 50; break;
+      case 'bronze': creditsToGrant = 75; break;
+      case 'silver': creditsToGrant = 100; break;
+      case 'gold': creditsToGrant = 150; break;
+      case 'black': creditsToGrant = 200; break;
+      case 'legend': creditsToGrant = 300; break;
+      default: creditsToGrant = 0;
     }
-  };
 
-  const handleToggleEquip = async () => {
-    if (selectedUserCard) {
-      const nextEquip = !selectedUserCard.equipped;
-      await updateUserCardMutation.mutateAsync({
+    const confirmed = window.confirm(
+      `Are you sure you want to release ${selectedUserCard.card.name}? You will receive ${creditsToGrant} Credits. This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+      const result = await releaseUserCardMutation.mutateAsync({
         userCardId: selectedUserCard.id,
-        updates: { equipped: nextEquip },
+        userId: profile.id,
+        rarity: selectedUserCard.card.rarity,
       });
-      showToast(nextEquip ? 'Assigned to pitch squad!' : 'Removed from pitch squad.', 'success');
+
+      // Update local profile balance in userStore
+      useUserStore.getState().updateProfile({
+        drawCredits: result.updated_credits,
+      });
+
+      showToast(`Successfully released ${selectedUserCard.card.name} for ${result.credits_granted} Credits!`, 'success');
+      
+      // Close the modal
+      setSelectedUserCardId(null);
+      setIsPlayingShout(null);
+      audioManager.stopAndClear();
+      useUiStore.getState().setDetailModalOpen(false);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to release card.', 'error');
     }
   };
 
@@ -150,37 +171,13 @@ const CollectionPage: React.FC = () => {
     if (item.card) {
       const resolvedAudio = item.card.audio_url ?? item.card.audio ?? item.card.sound_path ?? '';
       if (resolvedAudio) {
+        setIsPlayingShout(item.card.name);
         audioManager.play(resolvedAudio).catch(() => {});
+        setTimeout(() => {
+          setIsPlayingShout(null);
+        }, 2200);
       }
     }
-  };
-
-  const handlePlayShout = async () => {
-    if (!selectedCard || isPlayingShout) return;
-
-    const resolvedAudio = selectedCard.audio_url ?? selectedCard.audio ?? selectedCard.sound_path ?? '';
-    if (!resolvedAudio) {
-      showToast(`No voice preview registered for ${selectedCard.name}.`, 'info');
-      return;
-    }
-
-    // Ignore if same sound already active to prevent replay spam
-    if (audioManager.isPlaying(resolvedAudio)) {
-      return;
-    }
-
-    setIsPlayingShout(selectedCard.name);
-    showToast(`🔊 "${selectedCard.name.toUpperCase()}!!!" Shout preview playing.`, 'success');
-    
-    try {
-      await audioManager.play(resolvedAudio);
-    } catch (e: any) {
-      logger.error('UX', `Unexpected exception playing sound asset for player "${selectedCard.name}":`, e);
-    }
-
-    setTimeout(() => {
-      setIsPlayingShout(null);
-    }, 2200);
   };
 
   return (
@@ -260,7 +257,7 @@ const CollectionPage: React.FC = () => {
 
                 {/* Sorting selector */}
                 <div className="relative min-w-[100px]">
-                  <span className="absolute inset-y-0 left-2.5 flex items-center text-slate-550 pointer-events-none">
+                  <span className="absolute inset-y-0 left-2.5 flex items-center text-slate-555 pointer-events-none">
                     <ListFilter className="w-3.5 h-3.5" />
                   </span>
                   <select
@@ -318,10 +315,8 @@ const CollectionPage: React.FC = () => {
           setIsPlayingShout(null);
           useUiStore.getState().setDetailModalOpen(false);
         }}
-        onToggleLock={handleToggleLock}
-        onToggleEquip={handleToggleEquip}
+        onRelease={handleReleaseCard}
         isPlayingShout={isPlayingShout === selectedCard?.name}
-        onPlayShout={handlePlayShout}
       />
     </>
   );
