@@ -28,7 +28,7 @@ VALUES
     'standard'::public.release_type
   ),
   (
-    '00000000-0000-0000-0000-063152017670',
+    '00000000-0000-0000-0000-144832665936',
     'ajin_silver',
     'Ajin',
     'silver'::public.rarity_type,
@@ -41,7 +41,7 @@ VALUES
     'standard'::public.release_type
   ),
   (
-    '00000000-0000-0000-0000-513636881468',
+    '00000000-0000-0000-0000-762816738040',
     'alan_silver',
     'Alan',
     'silver'::public.rarity_type,
@@ -54,7 +54,7 @@ VALUES
     'standard'::public.release_type
   ),
   (
-    '00000000-0000-0000-0000-991574219661',
+    '00000000-0000-0000-0000-958509454133',
     'vijayan_silver',
     'Vijayan',
     'silver'::public.rarity_type,
@@ -67,7 +67,7 @@ VALUES
     'standard'::public.release_type
   ),
   (
-    '00000000-0000-0000-0000-937553114565',
+    '00000000-0000-0000-0000-819930065310',
     'daasan_silver',
     'Daasan',
     'silver'::public.rarity_type,

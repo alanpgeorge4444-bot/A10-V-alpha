@@ -37,7 +37,7 @@ export const MOCK_CARDS: Card[] = [
     updated_at: new Date().toISOString(),
   },
   {
-    id: '00000000-0000-0000-0000-063152017670',
+    id: '00000000-0000-0000-0000-144832665936',
     slug: 'ajin_silver',
     name: 'Ajin',
     rarity: 'silver' as any,
@@ -54,7 +54,7 @@ export const MOCK_CARDS: Card[] = [
     updated_at: new Date().toISOString(),
   },
   {
-    id: '00000000-0000-0000-0000-513636881468',
+    id: '00000000-0000-0000-0000-762816738040',
     slug: 'alan_silver',
     name: 'Alan',
     rarity: 'silver' as any,
@@ -71,7 +71,7 @@ export const MOCK_CARDS: Card[] = [
     updated_at: new Date().toISOString(),
   },
   {
-    id: '00000000-0000-0000-0000-991574219661',
+    id: '00000000-0000-0000-0000-958509454133',
     slug: 'vijayan_silver',
     name: 'Vijayan',
     rarity: 'silver' as any,
@@ -88,7 +88,7 @@ export const MOCK_CARDS: Card[] = [
     updated_at: new Date().toISOString(),
   },
   {
-    id: '00000000-0000-0000-0000-937553114565',
+    id: '00000000-0000-0000-0000-819930065310',
     slug: 'daasan_silver',
     name: 'Daasan',
     rarity: 'silver' as any,
@@ -196,7 +196,7 @@ export const MOCK_USER_CARDS: UserCard[] = [
   {
     id: 'silver-3',
     user_id: '00000000-0000-0000-0000-000000000000',
-    card_id: '00000000-0000-0000-0000-063152017670',
+    card_id: '00000000-0000-0000-0000-144832665936',
     card: MOCK_CARDS[2],
     obtained_at: new Date().toISOString(),
     equipped: true,
@@ -205,7 +205,7 @@ export const MOCK_USER_CARDS: UserCard[] = [
   {
     id: 'silver-4',
     user_id: '00000000-0000-0000-0000-000000000000',
-    card_id: '00000000-0000-0000-0000-513636881468',
+    card_id: '00000000-0000-0000-0000-762816738040',
     card: MOCK_CARDS[3],
     obtained_at: new Date().toISOString(),
     equipped: true,
@@ -214,7 +214,7 @@ export const MOCK_USER_CARDS: UserCard[] = [
   {
     id: 'silver-5',
     user_id: '00000000-0000-0000-0000-000000000000',
-    card_id: '00000000-0000-0000-0000-991574219661',
+    card_id: '00000000-0000-0000-0000-958509454133',
     card: MOCK_CARDS[4],
     obtained_at: new Date().toISOString(),
     equipped: true,
@@ -223,7 +223,7 @@ export const MOCK_USER_CARDS: UserCard[] = [
   {
     id: 'silver-6',
     user_id: '00000000-0000-0000-0000-000000000000',
-    card_id: '00000000-0000-0000-0000-937553114565',
+    card_id: '00000000-0000-0000-0000-819930065310',
     card: MOCK_CARDS[5],
     obtained_at: new Date().toISOString(),
     equipped: false,
