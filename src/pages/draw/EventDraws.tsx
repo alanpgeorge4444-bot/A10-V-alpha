@@ -351,12 +351,31 @@ export const EventDraws: React.FC = () => {
       const card = userCard.card || userCard;
 
       if (result.profile) {
-        useUserStore.getState().updateProfile({
-          drawCredits: result.profile.draw_credits,
-          rewardTickets: result.profile.reward_tickets,
-        });
+        // Update balance, level, and XP locally from server response
+        const currentProfile = useUserStore.getState().profile;
+        if (currentProfile) {
+          useUserStore.getState().setProfile({
+            ...currentProfile,
+            drawCredits: result.profile.draw_credits,
+            rewardTickets: result.profile.reward_tickets,
+            xp: result.profile.xp,
+            level: result.profile.level,
+          });
+
+          // Trigger level up animation if applicable
+          if (result.xp_result && result.xp_result.leveled_up) {
+            useUiStore.getState().setLevelUpAnimationData({
+              oldLevel: currentProfile.level,
+              newLevel: result.xp_result.level,
+              rewards: result.xp_result.rewards || [],
+              rewardCard: result.xp_result.reward_card ? (result.xp_result.reward_card.card || result.xp_result.reward_card) : null,
+            });
+          }
+        }
       } else {
         deductCredits(cost);
+        // Award XP for event recruitment in mock session
+        useUserStore.getState().addXp(10);
       }
 
       showNotification('credits_earned', 'Credits Deducted', {
@@ -374,9 +393,6 @@ export const EventDraws: React.FC = () => {
       // Increment starter missions
       useProgressionStore.getState().incrementMissionProgress('recruit_1', 1);
       useProgressionStore.getState().incrementMissionProgress('recruit_3', 1);
-
-      // Award XP
-      useUserStore.getState().addXp(10); // Event draw awards more XP
 
       // Trigger reveal
       triggerRevealSequence(card, bannerSlug === 'gold-rush-s1');

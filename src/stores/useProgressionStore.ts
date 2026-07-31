@@ -227,6 +227,13 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
             draw_credits: number;
             reward_tickets: number;
             user_card: UserCard | null;
+            xp_result: {
+              leveled_up: boolean;
+              level: number;
+              xp: number;
+              rewards: string[];
+              reward_card: UserCard | null;
+            } | null;
           }
           const rpcData = rawRpcData as DailyRewardRpcResult | null;
 
@@ -243,20 +250,28 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
           // Reflect new balances in the user store (server values are the source of truth)
           const profile = useUserStore.getState().profile;
           if (profile) {
+            const nextXp = rpcData.xp_result?.xp ?? profile.xp;
+            const nextLevel = rpcData.xp_result?.level ?? profile.level;
+
             useUserStore.getState().setProfile({
               ...profile,
               drawCredits: rpcData.draw_credits ?? profile.drawCredits,
               rewardTickets: rpcData.reward_tickets ?? profile.rewardTickets,
               dailyStreak: rpcData.streak ?? profile.dailyStreak,
               lastClaimedDate: new Date().toDateString(),
+              xp: nextXp,
+              level: nextLevel,
             });
-          }
 
-          // Mirror balance changes to addCredits/addTickets for immediate UI feedback
-          if (rpcData.reward_type === 'credits') {
-            addCredits(rpcData.reward_amount ?? 0);
-          } else if (rpcData.reward_type === 'tickets') {
-            addTickets(rpcData.reward_amount ?? 0);
+            // Trigger level up animation if applicable
+            if (rpcData.xp_result?.leveled_up) {
+              useUiStore.getState().setLevelUpAnimationData({
+                oldLevel: profile.level,
+                newLevel: rpcData.xp_result.level,
+                rewards: rpcData.xp_result.rewards || [],
+                rewardCard: rpcData.xp_result.reward_card ? (rpcData.xp_result.reward_card.card || rpcData.xp_result.reward_card) : null,
+              });
+            }
           }
 
           // Resolve reward config from the server-returned streak day for the return value
@@ -420,6 +435,84 @@ export const useProgressionStore = create<ProgressionState>((set, get) => {
         throw new Error('Mission reward is not claimable.');
       }
 
+      const isMockUser = (import.meta.env.DEV && localStorage.getItem('a10-mock-session') === 'true') || userId === '00000000-0000-0000-0000-000000000000';
+
+      if (!isMockUser) {
+        // Real Supabase RPC transaction path
+        const { supabase } = await import('@/lib/supabase');
+        const { data: rawRpcData, error: rpcError } = await supabase.rpc('claim_mission_reward_transaction', {
+          p_mission_id: missionId,
+        });
+
+        if (rpcError) {
+          throw new Error(rpcError.message || 'Mission reward claim failed.');
+        }
+
+        interface MissionRewardRpcResult {
+          success: boolean;
+          mission_id: string;
+          draw_credits: number;
+          reward_tickets: number;
+          missions: Mission[];
+          xp_result: {
+            leveled_up: boolean;
+            level: number;
+            xp: number;
+            rewards: string[];
+            reward_card: UserCard | null;
+          } | null;
+        }
+        const rpcData = rawRpcData as MissionRewardRpcResult | null;
+
+        if (!rpcData || !rpcData.success) {
+          throw new Error('Mission reward claim returned an unexpected response.');
+        }
+
+        const profile = useUserStore.getState().profile;
+        if (profile) {
+          useUserStore.getState().setProfile({
+            ...profile,
+            missions: rpcData.missions,
+            drawCredits: rpcData.draw_credits,
+            rewardTickets: rpcData.reward_tickets,
+            xp: rpcData.xp_result?.xp ?? profile.xp,
+            level: rpcData.xp_result?.level ?? profile.level,
+          });
+
+          // Trigger level up animation if applicable
+          if (rpcData.xp_result?.leveled_up) {
+            useUiStore.getState().setLevelUpAnimationData({
+              oldLevel: profile.level,
+              newLevel: rpcData.xp_result.level,
+              rewards: rpcData.xp_result.rewards || [],
+              rewardCard: rpcData.xp_result.reward_card ? (rpcData.xp_result.reward_card.card || rpcData.xp_result.reward_card) : null,
+            });
+          }
+        }
+
+        // Award XP toast/notification
+        useUiStore.getState().showNotification('info', `+25 XP Earned`, {
+          subtitle: `Mission Completed!`,
+          duration: 2500,
+        });
+
+        if (mission.rewardType === 'credits') {
+          useUiStore.getState().showNotification('credits_earned', 'Mission Reward Claimed', {
+            subtitle: `Earned for: ${mission.title}`,
+            amount: mission.rewardAmount,
+          });
+        } else {
+          useUiStore.getState().showNotification('reward_claimed', 'Mission Reward Claimed', {
+            subtitle: `Earned 1 Recruit Ticket for: ${mission.title}`,
+          });
+        }
+
+        // Sync local store state
+        set({ missions: rpcData.missions });
+        return;
+      }
+
+      // Mock/developer path
       const updatedMissions = state.missions.map((m) => (m.id === missionId ? { ...m, claimed: true } : m));
       const profileUpdates: Partial<UserProfile> = {
         missions: updatedMissions,

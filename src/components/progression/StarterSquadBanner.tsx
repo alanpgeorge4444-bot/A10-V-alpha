@@ -120,7 +120,26 @@ export const StarterSquadBanner: React.FC = () => {
       useProgressionStore.getState().incrementMissionProgress('recruit_3', 1);
 
       // Award XP
-      useUserStore.getState().addXp(5);
+      if (result.profile) {
+        useUserStore.getState().setProfile({
+          ...profile,
+          xp: result.profile.xp,
+          level: result.profile.level,
+        });
+
+        // Trigger level up animation if applicable
+        if (result.xp_result && result.xp_result.leveled_up) {
+          useUiStore.getState().setLevelUpAnimationData({
+            oldLevel: profile.level,
+            newLevel: result.xp_result.level,
+            rewards: result.xp_result.rewards || [],
+            rewardCard: result.xp_result.reward_card ? (result.xp_result.reward_card.card || result.xp_result.reward_card) : null,
+          });
+        }
+      } else {
+        // Award XP for starter recruitment in mock session
+        useUserStore.getState().addXp(5);
+      }
 
       // Trigger the layout-level reveal overlay (same as standard draw)
       // Starter draws use 'suspense' briefly then auto-transition to revealed

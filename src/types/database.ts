@@ -642,6 +642,12 @@ export interface Database {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      claim_mission_reward_transaction: {
+        Args: {
+          p_mission_id: string
+        }
+        Returns: Json
+      }
       release_user_card: {
         Args: {
           p_user_card_id: string

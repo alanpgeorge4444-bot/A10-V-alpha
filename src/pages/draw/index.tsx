@@ -67,14 +67,32 @@ const Draw: React.FC = () => {
       const card = userCard.card || userCard; // Normalize mock or real response
 
       if (result.profile) {
-        // Update balance locally from server response
-        useUserStore.getState().updateProfile({
-          drawCredits: result.profile.draw_credits,
-          rewardTickets: result.profile.reward_tickets,
-        });
+        // Update balance, level, and XP locally from server response
+        const currentProfile = useUserStore.getState().profile;
+        if (currentProfile) {
+          useUserStore.getState().setProfile({
+            ...currentProfile,
+            drawCredits: result.profile.draw_credits,
+            rewardTickets: result.profile.reward_tickets,
+            xp: result.profile.xp,
+            level: result.profile.level,
+          });
+
+          // Trigger level up animation if applicable
+          if (result.xp_result && result.xp_result.leveled_up) {
+            useUiStore.getState().setLevelUpAnimationData({
+              oldLevel: currentProfile.level,
+              newLevel: result.xp_result.level,
+              rewards: result.xp_result.rewards || [],
+              rewardCard: result.xp_result.reward_card ? (result.xp_result.reward_card.card || result.xp_result.reward_card) : null,
+            });
+          }
+        }
       } else {
         // Deduct Zustand credits locally to update UI instantly in mock session
         deductCredits(cost);
+        // Award XP for recruitment in mock session
+        useUserStore.getState().addXp(5);
       }
 
       // Stage 8B: credits_earned notification
@@ -95,9 +113,6 @@ const Draw: React.FC = () => {
       // Increment starter missions for recruitment
       useProgressionStore.getState().incrementMissionProgress('recruit_1', 1);
       useProgressionStore.getState().incrementMissionProgress('recruit_3', 1);
-
-      // Award XP for recruitment
-      useUserStore.getState().addXp(5);
 
       // 5. Trigger cinematic suspense sequence (overlay managed at layout level)
       triggerRevealSequence(card);
